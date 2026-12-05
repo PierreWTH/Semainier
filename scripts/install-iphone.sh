@@ -15,7 +15,8 @@ except Exception:
     devs = []
 for d in devs:
     hw, props = d.get("hardwareProperties", {}), d.get("deviceProperties", {})
-    if hw.get("platform") == "iOS" and hw.get("deviceType") == "iPhone" and hw.get("udid"):
+    # Depuis Xcode 27, devicectl liste aussi les simulateurs : seul un vrai iPhone convient.
+    if hw.get("platform") == "iOS" and hw.get("deviceType") == "iPhone" and hw.get("reality") != "simulated" and hw.get("udid"):
         print(hw["udid"], props.get("name", "iPhone").replace(" ", "_"))
         break
 PY
