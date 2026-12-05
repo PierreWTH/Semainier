@@ -20,13 +20,13 @@ nonisolated enum Fmt {
         v.formatted(.number.locale(fr).precision(.fractionLength(0...2)))
     }
 
-    /// Multiplicateur de portion : « ×1,0 », « ×1,15 ».
     /// « 1 pièce », « 2 pièces » (plat qui se compte à la pièce).
     static func pieces(_ v: Double) -> String {
-        let n = Int(v.rounded())
-        return "\(n) pièce\(n > 1 ? "s" : "")"
+        let n = v.rounded()
+        return pieces(n, n0(n))
     }
 
+    /// Multiplicateur de portion : « ×1,0 », « ×1,15 ».
     static func x(_ v: Double) -> String {
         "×" + v.formatted(.number.locale(fr).precision(.fractionLength(1...2)))
     }
@@ -50,6 +50,7 @@ nonisolated enum Fmt {
         return (d > 0 ? "+" : "−") + n0(abs(d)) + " kcal"
     }
 
+    /// `text` suivi de « pièce » ou « pièces » selon `v`.
     private static func pieces(_ v: Double, _ text: String) -> String {
         text + (v > 1 ? " pièces" : " pièce")
     }
