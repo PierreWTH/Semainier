@@ -263,7 +263,7 @@ struct DayView: View {
                         dishEdit = .quantity(e)
                     } else {
                         withAnimation(.snappy) {
-                            if open { expanded.remove(e.persistentModelID) } else { expanded.insert(e.persistentModelID) }
+                            expanded.toggle(e.persistentModelID)
                         }
                     }
                 } label: {

@@ -19,7 +19,7 @@ struct CopyDaySheet: View {
                     Section {
                         ForEach(targets, id: \.self) { d in
                             Button {
-                                if selected.contains(d) { selected.remove(d) } else { selected.insert(d) }
+                                selected.toggle(d)
                             } label: {
                                 HStack {
                                     Text(Days.longLabel(d)).foregroundStyle(.primary)

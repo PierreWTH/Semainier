@@ -440,7 +440,7 @@ struct WeekView: View {
         return VStack(spacing: 0) {
             Button {
                 withAnimation(.snappy) {
-                    if folded { unfolded.insert(ref) } else { unfolded.remove(ref) }
+                    unfolded.toggle(ref)
                 }
             } label: {
                 HStack(alignment: .top, spacing: 4) {

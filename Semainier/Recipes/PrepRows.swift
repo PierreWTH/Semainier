@@ -44,7 +44,7 @@ struct PrepRows: View {
         Section {
             Button {
                 withAnimation {
-                    if open { unfolded.remove(p.id) } else { unfolded.insert(p.id) }
+                    unfolded.toggle(p.id)
                 }
             } label: {
                 header(p, open: open).contentShape(.rect)

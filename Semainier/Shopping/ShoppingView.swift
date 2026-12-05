@@ -136,7 +136,7 @@ struct ShopDayPicker: View {
                 let on = settings.shopDays.contains(d)
                 Button {
                     var s = Set(settings.shopDays)
-                    if on { s.remove(d) } else { s.insert(d) }
+                    s.toggle(d)
                     settings.shopDays = s.sorted()
                 } label: {
                     VStack(spacing: 1) {
