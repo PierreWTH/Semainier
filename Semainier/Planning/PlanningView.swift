@@ -12,10 +12,12 @@ struct PlanningView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppSettings.self) private var settings
     @Environment(Toast.self) private var toast
-    /// Change au passage de minuit (voir `SuiviDuJour`) : relu ici pour redessiner les dates.
+    /// Change au passage de minuit (voir `DayTracking`) : relu ici pour redessiner les dates.
     @Environment(\.currentDay) private var currentDay
-    @Query private var recipes: [Recipe]
-    @Query private var ingredients: [Ingredient]
+    // Une ligne au plus : seule leur existence compte (planning vide ou non).
+    @Query(FetchDescriptor<Recipe>.any) private var anyRecipe: [Recipe]
+    @Query(FetchDescriptor<Ingredient>.any) private var anyIngredient: [Ingredient]
+    @Query(FetchDescriptor<PlanEntry>.any) private var anyEntry: [PlanEntry]
     // État local (animable) ; recopié dans les préférences pour s'en souvenir au prochain lancement.
     // Une écriture directe dans @AppStorage n'est pas animée.
     @State private var mode = UserDefaults.standard.string(forKey: Prefs.planningMode).flatMap(PlanningMode.init) ?? .week
@@ -81,7 +83,7 @@ struct PlanningView: View {
 
     /// Rien à planifier tant qu'il n'y a ni recette ni ingrédient (ni plat, des repas libres seuls restant possibles).
     private var isEmpty: Bool {
-        recipes.isEmpty && ingredients.isEmpty && context.fetchCountOrLog(FetchDescriptor<PlanEntry>()) == 0
+        anyRecipe.isEmpty && anyIngredient.isEmpty && anyEntry.isEmpty
     }
 
     /// Début de la semaine (au sens du réglage) qui contient `d`.

@@ -6,8 +6,9 @@ import SwiftUI
 /// le grand titre reste en place.
 struct KitchenView: View {
     @AppStorage(Prefs.kitchenMode) private var mode = KitchenMode.dishes
-    @Query private var recipes: [Recipe]
-    @Query private var ingredients: [Ingredient]
+    // Une ligne au plus : seule leur existence compte (écrans vides). Les listes ont leurs propres requêtes.
+    @Query(FetchDescriptor<Recipe>.any) private var anyRecipe: [Recipe]
+    @Query(FetchDescriptor<Ingredient>.any) private var anyIngredient: [Ingredient]
     @State private var query = ""
     @State private var editingRecipe: RecipeEditTarget?
     @State private var editingIngredient: IngredientEditTarget?
@@ -85,7 +86,7 @@ struct KitchenView: View {
     @ViewBuilder
     private var emptyState: some View {
         // Pendant une recherche, la bibliothèque d'aliments bruts peut répondre même sans ingrédient enregistré.
-        if showsIngredients && ingredients.isEmpty && query.isEmpty {
+        if showsIngredients && anyIngredient.isEmpty && query.isEmpty {
             ContentUnavailableView {
                 Label("Aucun ingrédient", systemImage: "leaf")
             } description: {
@@ -94,7 +95,7 @@ struct KitchenView: View {
                 Button("Scanner un produit", systemImage: "barcode.viewfinder") { scanning = true }
                     .buttonStyle(.glassProminent)
             }
-        } else if !showsIngredients && !showsPrep && recipes.isEmpty {
+        } else if !showsIngredients && !showsPrep && anyRecipe.isEmpty {
             ContentUnavailableView {
                 Label("Aucune recette", systemImage: "fork.knife")
             } description: {

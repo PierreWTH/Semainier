@@ -1,6 +1,15 @@
 import Foundation
 import SwiftData
 
+extension FetchDescriptor {
+    /// Un seul objet au plus : pour une `@Query` qui sert seulement à savoir s'il en existe, sans tout charger.
+    static var any: FetchDescriptor<T> {
+        var d = FetchDescriptor<T>()
+        d.fetchLimit = 1
+        return d
+    }
+}
+
 extension ModelContext {
     /// Lecture qui journalise l'erreur au lieu de l'avaler ; vide en cas d'échec.
     func fetchOrLog<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) -> [T] {
