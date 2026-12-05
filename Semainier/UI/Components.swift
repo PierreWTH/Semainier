@@ -285,3 +285,26 @@ extension View {
         modifier(FormSheetChrome(title: title, confirmTitle: confirmTitle, canConfirm: enabled, action: action))
     }
 }
+
+/// Feuille courte à hauteur fixe (`height`, prévue pour la taille de texte par défaut) qui s'agrandit
+/// d'autant que son formulaire déborde : avec un texte agrandi, le bas ne passe plus sous le clavier.
+/// À poser sur le `Form` de la feuille.
+private struct FittedSheetHeight: ViewModifier {
+    var height: CGFloat
+    @State private var extra: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            // Sans la marge du bas : elle compte le clavier, que la feuille laisse déjà en dessous d'elle.
+            .onScrollGeometryChange(for: CGFloat.self) { g in
+                g.contentSize.height + g.contentInsets.top - g.containerSize.height
+            } action: { _, overflow in
+                if overflow > 1 { extra += overflow }
+            }
+            .presentationDetents([.height(height + extra)])
+    }
+}
+
+extension View {
+    func fittedSheetHeight(_ height: CGFloat) -> some View { modifier(FittedSheetHeight(height: height)) }
+}

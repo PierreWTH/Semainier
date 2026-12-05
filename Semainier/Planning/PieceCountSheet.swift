@@ -28,12 +28,12 @@ struct PieceCountSheet: View {
                 }
                 .listRowBackground(Color.surface)
             }
+            .fittedSheetHeight(330)
             .formSheet(recipe.name, confirm: confirmTitle ?? (initial == nil ? "Ajouter" : "Enregistrer")) {
                 onDone(count)
                 dismiss()
             }
         }
-        .presentationDetents([.height(330)])
         .presentationBackground(Color.appBackground)
         .onAppear { count = max(1, initial ?? 1) }
     }

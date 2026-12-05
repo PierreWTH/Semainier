@@ -53,13 +53,13 @@ struct QuantitySheet: View {
                 }
                 .listRowBackground(Color.surface)
             }
+            .fittedSheetHeight((byPiece ? 340 : 210) + (original != nil ? 70 : 0))
             .formSheet(ingredient.name, confirm: confirmTitle ?? (initial == nil ? "Ajouter" : "Enregistrer"),
                        enabled: qty != nil) {
                 if let qty { onDone(qty) }
                 dismiss()
             }
         }
-        .presentationDetents([.height((byPiece ? 340 : 210) + (original != nil ? 70 : 0))])
         .presentationBackground(Color.appBackground)
         .onAppear {
             text = Fmt.input(initial ?? (byPiece ? 1 : 100))
