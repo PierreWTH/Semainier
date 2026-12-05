@@ -6,8 +6,6 @@ enum Prefs {
     static let tab = "tab"
     static let planningMode = "planning.mode"
     static let kitchenMode = "cuisine.mode"
-    /// Vue Semaine en vue d'ensemble.
-    static let overview = "semaine.ensemble"
     /// Plats ou Ingrédients, dans la feuille « Ajouter ».
     static let addMode = "picker.mode"
 }

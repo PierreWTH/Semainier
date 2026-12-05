@@ -39,8 +39,6 @@ struct WeekGrid: UIViewRepresentable {
     var pull: (WeekPull?) -> Void = { _ in }
     /// Avancée du tirer, image par image : lue par la seule pastille, pour ne pas recalculer la vue Semaine.
     var meter = PullMeter()
-    /// Pincement : `true` pour dézoomer (vue d'ensemble), `false` pour revenir au détail.
-    var zoom: (_ out: Bool) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -63,10 +61,6 @@ struct WeekGrid: UIViewRepresentable {
         // Le dépôt est géré ici, en UIKit, plutôt que par `onDrop` dans chaque case : le plat attrapé ne disparaît
         // plus le temps de l'animation de dépôt, et la case visée se déduit de la mise en page.
         cv.addInteraction(UIDropInteraction(delegate: context.coordinator))
-        let pinch = UIPinchGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pinched(_:)))
-        // Reconnu en même temps que le défilement : sinon deux doigts qui se rapprochent partent en défilement.
-        pinch.delegate = context.coordinator
-        cv.addGestureRecognizer(pinch)
         return cv
     }
 
@@ -89,20 +83,13 @@ struct WeekGrid: UIViewRepresentable {
 
     // MARK: - Coordinateur : données, mesures, bords
 
-    final class Coordinator: NSObject, UICollectionViewDataSource, UICollectionViewDelegate, UIDropInteractionDelegate,
-                             UIGestureRecognizerDelegate {
+    final class Coordinator: NSObject, UICollectionViewDataSource, UICollectionViewDelegate, UIDropInteractionDelegate {
         weak var collectionView: GridCollectionView?
         private var parent: WeekGrid?
-        /// Hauteur idéale de chaque case, par largeur de colonne (détail, vue d'ensemble), avec l'empreinte de son
-        /// contenu au moment de la mesure. Partagée entre les grilles successives : revenir sur la vue Semaine, ou
-        /// passer d'un niveau de zoom à l'autre, ne remesure que les cases changées.
+        /// Hauteur idéale de chaque case, par largeur de colonne (elle s'élargit aux tailles d'accessibilité), avec
+        /// l'empreinte de son contenu au moment de la mesure. Partagée entre les grilles successives : revenir sur la
+        /// vue Semaine ne remesure que les cases changées.
         private static var heights: [CGFloat: [SlotRef: (key: Int, height: CGFloat)]] = [:]
-        /// Jour (index) sous les doigts au pincement : la grille revient sur lui en repassant au détail.
-        private var zoomDay: Int?
-        /// Point entre les doigts au pincement (dans la vue qui contient la grille) : le zoom part de là.
-        private var zoomPoint: CGPoint?
-        /// Le pincement en cours a déjà basculé de niveau : une seule bascule par geste.
-        private var zoomed = false
         /// Largeur et taille de texte (via la hauteur d'en-tête) de la dernière mesure du texte d'aide.
         private var footerFor: [CGFloat] = []
         private var lastVisible: ClosedRange<DayKey>?
@@ -172,8 +159,14 @@ struct WeekGrid: UIViewRepresentable {
                 }
                 cv.contentOffset = CGPoint(x: x - cv.adjustedContentInset.left, y: cv.contentOffset.y)
             } else if let old, old.colWidth != new.colWidth {
-                zoomTransition(cv, layout, out: new.colWidth < old.colWidth,
-                               day: zoomDay ?? new.days.firstIndex(of: new.selected) ?? 0)
+                // Colonnes élargies ou rétrécies (taille de texte) : la grille se recale sur le jour choisi.
+                UIView.performWithoutAnimation {
+                    reconfigureVisible(cv)
+                    layout.invalidateLayout()
+                    cv.layoutIfNeeded()
+                    let x = min(layout.offset(showing: new.days.firstIndex(of: new.selected) ?? 0), maxOffsetX(cv))
+                    cv.contentOffset = CGPoint(x: x - cv.adjustedContentInset.left, y: cv.contentOffset.y)
+                }
             } else if remeasure {
                 // Hauteur d'une ligne changée (groupe déplié, plat ajouté) : la grille s'ajuste en douceur.
                 // Le nouveau contenu est appliqué hors de l'animation UIKit : sinon SwiftUI prenait l'arrivée d'un plat
@@ -335,70 +328,6 @@ struct WeekGrid: UIViewRepresentable {
             let ref = slot(at: session)
             setHover(nil)
             if let ref { parent?.drop(ref.date, ref.meal) }
-        }
-
-        // MARK: Pincer pour changer de niveau
-
-        /// Bascule de niveau en zoom : une image de l'ancienne grille s'efface en se contractant (dézoom) ou en
-        /// grossissant (zoom) autour des doigts, puis la nouvelle, déjà en place, apparaît depuis le même point.
-        /// Les colonnes ne glissent pas d'une largeur à l'autre (ça ressemblait à un défilement de côté).
-        private func zoomTransition(_ cv: UICollectionView, _ layout: WeekGridLayout, out: Bool, day: Int) {
-            let point = zoomPoint ?? CGPoint(x: cv.frame.midX, y: cv.frame.midY)
-            zoomPoint = nil
-            zoomDay = nil
-            let snapshot = cv.snapshotView(afterScreenUpdates: false)
-            UIView.performWithoutAnimation {
-                reconfigureVisible(cv)
-                layout.invalidateLayout()
-                cv.layoutIfNeeded()
-                let x = min(layout.offset(showing: day), maxOffsetX(cv))
-                cv.contentOffset = CGPoint(x: x - cv.adjustedContentInset.left, y: cv.contentOffset.y)
-                cv.layoutIfNeeded()
-            }
-            guard let snapshot, let container = cv.superview else { return }
-            snapshot.frame = cv.frame
-            container.insertSubview(snapshot, aboveSubview: cv)
-            /// Mise à l'échelle autour du point des doigts.
-            func scaled(_ v: UIView, _ k: CGFloat) -> CGAffineTransform {
-                let dx = point.x - v.center.x, dy = point.y - v.center.y
-                return CGAffineTransform(translationX: dx, y: dy).scaledBy(x: k, y: k).translatedBy(x: -dx, y: -dy)
-            }
-            cv.alpha = 0
-            cv.transform = scaled(cv, out ? 1.12 : 0.88)
-            // L'échelle change sur toute la durée ; l'ancienne s'efface dans la première moitié et la nouvelle apparaît
-            // ensuite, pour éviter une double image floue au milieu.
-            UIView.animateKeyframes(withDuration: 0.34, delay: 0, options: [.calculationModeCubic, .allowUserInteraction]) {
-                UIView.addKeyframe(withRelativeStartTime: 0, relativeDuration: 1) {
-                    snapshot.transform = scaled(snapshot, out ? 0.85 : 1.15)
-                    cv.transform = .identity
-                }
-                UIView.addKeyframe(withRelativeStartTime: 0, relativeDuration: 0.55) { snapshot.alpha = 0 }
-                UIView.addKeyframe(withRelativeStartTime: 0.3, relativeDuration: 0.7) { cv.alpha = 1 }
-            } completion: { _ in
-                snapshot.removeFromSuperview()
-            }
-        }
-
-        /// Une bascule par geste, dès que le pincement est franc : resserrer vers la vue d'ensemble, écarter vers
-        /// le détail. Pas de zoom continu : le texte resterait flou et les hauteurs mesurées fausses pendant le geste.
-        @objc func pinched(_ p: UIPinchGestureRecognizer) {
-            guard let cv = collectionView, let layout, let g = parent else { return }
-            switch p.state {
-            case .began:
-                zoomed = false
-            case .changed where !zoomed && (p.scale < 0.85 || p.scale > 1.18):
-                zoomed = true
-                zoomPoint = p.location(in: cv.superview)
-                zoomDay = layout.slot(at: p.location(in: cv))?.day
-                    ?? min(Int(max(0, p.location(in: cv).x) / layout.colStep), max(g.days.count - 1, 0))
-                g.zoom(p.scale < 1)
-            default:
-                break
-            }
-        }
-
-        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-            true
         }
 
         // MARK: Changer de semaine en tirant

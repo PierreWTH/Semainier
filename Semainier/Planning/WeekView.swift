@@ -4,7 +4,6 @@ import UniformTypeIdentifiers
 
 /// Agenda : jours en colonnes, repas en lignes, dans une grille UIKit (`WeekGrid`) qui défile dans les deux sens et
 /// garde l'en-tête des jours (total et jauge) figé en haut. Une semaine à la fois ; tirer au bord passe à la voisine.
-/// Pincer bascule vers la vue d'ensemble : les 7 jours dans la largeur, kcal et nombre de plats par repas.
 struct WeekView: View {
     var index: PlanIndex
     /// Jours affichés, dans l'ordre.
@@ -18,8 +17,6 @@ struct WeekView: View {
     var recenter: Int
     /// Aujourd'hui est-il à l'écran dans la grille ?
     var todayVisible: (Bool) -> Void
-    /// Vue d'ensemble : les 7 jours tiennent dans la largeur, chaque case résumée.
-    @Binding var overview: Bool
 
     @Environment(AppSettings.self) private var settings
     @Environment(\.modelContext) private var context
@@ -49,18 +46,13 @@ struct WeekView: View {
 
     /// 162 pt : deux jours entiers et le début du troisième sur iPhone.
     /// Aux tailles d'accessibilité, une colonne et demie visible plutôt qu'un texte réduit.
-    /// Vue d'ensemble : les 7 colonnes dans la largeur.
     private var colWidth: CGFloat {
-        if overview { return width / 7 - 1 }
-        return typeSize.isAccessibilitySize ? max(162, width / 1.5 - 1) : 162
+        typeSize.isAccessibilitySize ? max(162, width / 1.5 - 1) : 162
     }
-    /// Largeur d'une colonne avec son trait de séparation.
-    private var colStep: CGFloat { colWidth + 1 }
 
     init(index: PlanIndex, days: [DayKey], selected: DayKey,
          openDay: @escaping (DayKey) -> Void, add: @escaping (DayKey, Meal) -> Void,
-         shift: @escaping (Bool) -> Void, recenter: Int = 0, todayVisible: @escaping (Bool) -> Void = { _ in },
-         overview: Binding<Bool> = .constant(false)) {
+         shift: @escaping (Bool) -> Void, recenter: Int = 0, todayVisible: @escaping (Bool) -> Void = { _ in }) {
         self.index = index
         self.days = days
         self.selected = selected
@@ -69,7 +61,6 @@ struct WeekView: View {
         self.shift = shift
         self.recenter = recenter
         self.todayVisible = todayVisible
-        self._overview = overview
     }
 
     var body: some View {
@@ -77,24 +68,23 @@ struct WeekView: View {
         let week = index.stats(days, target: target)
 
         VStack(alignment: .leading, spacing: 0) {
-            // La moyenne reste fixe au-dessus de la grille : ni le défilement, ni le changement de semaine, ni la
-            // bascule de zoom ne la déplacent (seuls ses chiffres changent).
+            // La moyenne reste fixe au-dessus de la grille : ni le défilement ni le changement de semaine ne la
+            // déplacent (seuls ses chiffres changent).
             stats(week.average, week.withinTarget, week.empty).padding(.bottom, 12)
             WeekGrid(days: days, selected: selected, width: width, colWidth: colWidth,
-                     headerHeight: overview ? size.overviewHeader : size.header, bandHeight: size.band, layoutKey: layoutKey,
+                     headerHeight: size.header, bandHeight: size.band, layoutKey: layoutKey,
                      cellKey: cellKey, recenter: recenter,
                      header: { AnyView(header($0, target)) },
                      band: { AnyView(band($0, slot: $1)) },
-                     cell: { overview ? AnyView(overviewCell(day: $0, slot: $1)) : AnyView(cell(day: $0, slot: $1, measuring: $2)) },
+                     cell: { AnyView(cell(day: $0, slot: $1, measuring: $2)) },
                      footer: AnyView(footer),
                      shift: shift,
                      visible: { [today] in todayVisible($0.contains(today)) },
-                     canDrop: { [overview] in !overview && drag.uid != nil },
+                     canDrop: { drag.uid != nil },
                      hover: { ref in withAnimation(.snappy) { dropTarget = ref } },
                      drop: dropped,
                      pull: { p in withAnimation(.snappy) { pull = p } },
-                     meter: meter,
-                     zoom: { out in if overview != out { overview = out } })
+                     meter: meter)
                 .frame(maxHeight: .infinity)
                 // Une pastille par bord, chacune apparaît sur place : un seul emplacement dont l'alignement changeait
                 // dans l'animation la faisait traverser l'écran depuis l'autre bord.
@@ -158,7 +148,6 @@ struct WeekView: View {
         }
         h.combine(unfolded)
         h.combine(typeSize)
-        h.combine(overview)
         return h.finalize()
     }
 
@@ -171,7 +160,6 @@ struct WeekView: View {
         }
         h.combine(unfolded.contains(SlotRef(date: d, meal: s)))
         h.combine(typeSize)
-        h.combine(overview)
         return h.finalize()
     }
 
@@ -184,9 +172,7 @@ struct WeekView: View {
     }
 
     private var footer: some View {
-        Text(overview
-             ? "Toucher un jour pour l'ouvrir. Écarter deux doigts pour revenir au détail, tirer au bord pour changer de semaine."
-             : "Toucher un jour ou un plat pour ouvrir le détail. Tirer au-delà du bord de la grille pour passer à la semaine voisine, pincer pour voir toute la semaine.")
+        Text("Toucher un jour ou un plat pour ouvrir le détail. Tirer au-delà du bord de la grille pour passer à la semaine voisine.")
             .font(.footnote).foregroundStyle(Color.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 16).padding(.bottom, 24)
@@ -199,17 +185,13 @@ struct WeekView: View {
     }
 
     /// « Ven 16 ………… 2 360 kcal » ; le trait du bas est la jauge du jour.
-    /// Vue d'ensemble : « Ven », « 16 », « 2 360 » les uns sous les autres.
     private func header(_ d: DayKey, _ target: Double) -> some View {
         let isToday = d == today
         let kcal = totals(of: d).kcal
         let status = Nutrition.dayStatus(kcal: kcal, target: target)
         return Button { openDay(d) } label: {
-            Group {
-                if overview { overviewHeader(d, kcal, target) } else { headerLine(d, kcal, target) }
-            }
-            .frame(width: colWidth, height: overview ? size.overviewHeader : size.header,
-                   alignment: overview ? .center : .leading)
+            headerLine(d, kcal, target)
+            .frame(width: colWidth, height: size.header, alignment: .leading)
             .overlay(alignment: .bottom) {
                 gauge(kcal, target, belowColor: isToday ? .accentColor : .textSecondary)
             }
@@ -230,19 +212,6 @@ struct WeekView: View {
             .background {
                 if isToday { RoundedRectangle(cornerRadius: Radius.dateStamp).fill(Color.accentColor) }
             }
-    }
-
-    private func overviewHeader(_ d: DayKey, _ kcal: Double, _ target: Double) -> some View {
-        VStack(spacing: 2) {
-            Text(Days.shortWeekday(d)).font(.system(size: size.headerUnit + 1, weight: .semibold))
-                .foregroundStyle(Color.textPrimary)
-            dayNumber(d)
-            Text(kcal > 0 ? Fmt.n0(kcal) : "—").font(.system(size: size.headerUnit + 1, weight: .semibold, design: .rounded))
-                .foregroundStyle(kcal > 0 ? Threshold.dayColor(kcal, target: target, otherwise: .textPrimary) : Color.textTertiary)
-                .monospacedDigit()
-        }
-        .lineLimit(1).minimumScaleFactor(0.7)
-        .padding(.bottom, 3)
     }
 
     private func headerLine(_ d: DayKey, _ kcal: Double, _ target: Double) -> some View {
@@ -288,55 +257,12 @@ struct WeekView: View {
             .overlay(dayBackground(d))
             .frame(width: colWidth, height: size.band)
             .overlay(alignment: .topLeading) {
-                // Vue d'ensemble : le nom du repas dans la première colonne seulement, la rangée se lit d'un trait.
-                if !overview || d == days.first {
-                    Text(overview ? s.shortName : s.name).appFont(.mealBand).foregroundStyle(Color.textTertiary)
-                        .lineLimit(1)
-                        .padding(.top, 7).padding(.horizontal, overview ? 5 : 9)
-                }
+                Text(s.name).appFont(.mealBand).foregroundStyle(Color.textTertiary)
+                    .lineLimit(1)
+                    .padding(.top, 7).padding(.horizontal, 9)
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-    }
-
-    /// Vue d'ensemble : une mini-tuile avec les kcal du repas et un point par plat (ambre pour un repas libre).
-    /// Toucher ouvre le jour. Case vide : rien, la colonne reste lisible d'un coup d'œil.
-    private func overviewCell(day d: DayKey, slot s: Meal) -> some View {
-        let list = index.entries(on: d, meal: s)
-        let kcal = list.map(\.totals.kcal).reduce(0, +)
-        return Button { openDay(d) } label: {
-            VStack(spacing: 0) {
-                if !list.isEmpty {
-                    VStack(spacing: 5) {
-                        Text(Fmt.n0(kcal)).font(.system(size: size.overviewKcal, weight: .semibold, design: .rounded))
-                            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-                            .foregroundStyle(Color.textPrimary)
-                        HStack(spacing: 3) {
-                            ForEach(list.prefix(4)) { e in
-                                Circle().fill(e.isFree ? Color.freeMeal : Color.textTertiary).frame(width: 5, height: 5)
-                            }
-                            if list.count > 4 {
-                                Text("+").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.textTertiary)
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 7)
-                    .background(Color.gridCell, in: .rect(cornerRadius: Radius.gridCell - 4))
-                    .overlay(RoundedRectangle(cornerRadius: Radius.gridCell - 4).stroke(Color.gridCellBorder, lineWidth: 1))
-                }
-            }
-            .padding(.horizontal, 3).padding(.bottom, 6)
-            .frame(width: colWidth, height: size.overviewRow, alignment: .top)
-            .background(dayBackground(d))
-            .background(Color.appBackground)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(list.isEmpty ? "\(Days.weekdayAndNumber(d)), \(s.name), rien de prévu"
-                            : "\(Days.weekdayAndNumber(d)), \(s.name), \(list.count) plat\(list.count > 1 ? "s" : ""), \(Fmt.n0(kcal)) kilocalories")
-        .accessibilityHint("Ouvrir le jour")
-        .accessibilityIdentifier("cell-\(days.firstIndex(of: d) ?? -1)-\(s.rawValue)")
     }
 
     /// `measuring` : à sa hauteur idéale, pour que la grille calcule la hauteur de la ligne.
@@ -586,10 +512,6 @@ private struct GridSizes: DynamicProperty {
     @ScaledMetric(relativeTo: .caption) var tileMeta: CGFloat = 12
     @ScaledMetric(relativeTo: .subheadline) var plus: CGFloat = 14
     @ScaledMetric(relativeTo: .subheadline) var plusZone: CGFloat = 26
-    /// Vue d'ensemble : en-tête sur trois lignes, rangée de repas de hauteur fixe, kcal de la mini-tuile.
-    @ScaledMetric(relativeTo: .subheadline) var overviewHeader: CGFloat = 58
-    @ScaledMetric(relativeTo: .subheadline) var overviewRow: CGFloat = 52
-    @ScaledMetric(relativeTo: .caption) var overviewKcal: CGFloat = 12
 }
 
 /// Plat glissé depuis la grille, retenu dès le départ du geste : le dépôt le copie sans attendre que le système

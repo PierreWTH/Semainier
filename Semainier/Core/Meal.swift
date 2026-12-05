@@ -16,16 +16,6 @@ nonisolated enum Meal: Int, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// Nom qui tient dans une colonne de la vue d'ensemble : « P.-déj ».
-    var shortName: String {
-        switch self {
-        case .breakfast: "P.-déj"
-        case .lunch: "Déj"
-        case .snack: "Coll"
-        case .dinner: "Dîner"
-        }
-    }
-
     /// « du dîner », « de la collation »
     var complement: String {
         self == .snack ? "de la \(name.lowercased())" : "du \(name.lowercased())"

@@ -44,9 +44,6 @@ struct PlanningView: View {
     private var weekStart: DayKey { weekAnchor ?? homeStart }
     private var weekDays: [DayKey] { Days.range(from: weekStart, count: 7) }
 
-    /// Vue Semaine en vue d'ensemble (pincer, ou menu ⋯), retenue d'un lancement à l'autre.
-    @State private var overview = UserDefaults.standard.bool(forKey: Prefs.overview)
-
     /// Vue Jour : semaine affichée dans le bandeau des jours (il défile sans changer de jour).
     @State private var stripWeek: DayKey?
 
@@ -133,8 +130,7 @@ struct PlanningView: View {
                                          openDay: { d in day = d; withAnimation(.modeSwitch) { mode = .day } },
                                          add: { adding = SlotRef(date: $0, meal: $1) },
                                          shift: shiftWeek(forward:), recenter: recenter,
-                                         todayVisible: { on in if todayOnScreen != on { todayOnScreen = on } },
-                                         overview: $overview)
+                                         todayVisible: { on in if todayOnScreen != on { todayOnScreen = on } })
                                     // Recréée quand le réglage change, pour se recaler sur le jour choisi.
                                     .id(settings.weekFromMonday)
                                     .transition(.modeSwitch(.scale(scale: 0.97, anchor: .top)))
@@ -166,7 +162,6 @@ struct PlanningView: View {
             .onChange(of: currentDay) { old, new in
                 if day == old { day = new } else { keepDayInWeek() }
             }
-            .onChange(of: overview) { UserDefaults.standard.set(overview, forKey: Prefs.overview) }
             // Réglage changé : la semaine repart de celle du jour choisi, avec le nouveau premier jour.
             .onChange(of: settings.weekFromMonday) { keepDayInWeek() }
             .navigationTitle(isEmpty ? "Planning" : mode == .day ? Days.weekday(day) : "Semaine")
@@ -205,11 +200,6 @@ struct PlanningView: View {
             // l'objectif est dans la ligne de moyenne.
             .appChrome(dayTotals: mode == .day && !isEmpty && dayCardHidden
                        ? index.totals(on: day) : nil) {
-                if mode != .day && !isEmpty {
-                    // Même bascule que le pincement, pour qui ne le connaît pas (et pour VoiceOver).
-                    Button(overview ? "Vue détaillée" : "Vue d'ensemble",
-                           systemImage: overview ? "rectangle.split.3x1" : "square.grid.3x3") { overview.toggle() }
-                }
                 if mode == .day && !isEmpty {
                     Button("Copier ce jour vers…", systemImage: "doc.on.doc") { copying = true }
                         .disabled(dayEmpty)

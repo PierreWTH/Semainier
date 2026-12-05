@@ -9,7 +9,7 @@ final class WeekDragTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-UITestData", "-DisableAnimations", "-tab", "planning", "-planning.mode", "semaine", "-semaine.ensemble", "NO"]
+        app.launchArguments = ["-UITestData", "-DisableAnimations", "-tab", "planning", "-planning.mode", "semaine"]
         app.launch()
     }
 
