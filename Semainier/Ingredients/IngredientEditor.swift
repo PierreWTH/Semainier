@@ -198,7 +198,7 @@ struct IngredientEditor: View {
                         }
                     }
                     if let error {
-                        Text(error).foregroundStyle(Color.overTarget).font(.subheadline.weight(.semibold))
+                        FormError(text: error)
                     }
                     if let ing = target.ingredient {
                         Section {
@@ -234,10 +234,7 @@ struct IngredientEditor: View {
             loaded = true
             if let i = target.ingredient { d = IngredientDraft(i) } else if let draft = target.draft { d = draft }
             if target.ingredient == nil && d.name.isEmpty {
-                Task {
-                    try? await Task.sleep(for: .milliseconds(500))
-                    nameFocused = true
-                }
+                afterPresentation { nameFocused = true }
             }
         }
         .presentationBackground(Color.appBackground)

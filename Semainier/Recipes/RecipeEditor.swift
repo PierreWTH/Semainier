@@ -112,7 +112,7 @@ struct RecipeEditor: View {
                     }
 
                     if let error {
-                        Text(error).foregroundStyle(Color.overTarget).font(.subheadline.weight(.semibold))
+                        FormError(text: error)
                     }
 
                     if let recipe {
@@ -137,10 +137,7 @@ struct RecipeEditor: View {
                     if let i = rows.firstIndex(where: { $0.id == target.id }) {
                         rows[i].ingredient = ing
                         if rows[i].qty.isEmpty {
-                            Task {
-                                try? await Task.sleep(for: .milliseconds(400))
-                                focusedQty = target.id
-                            }
+                            afterPresentation(.milliseconds(400)) { focusedQty = target.id }
                         }
                     }
                 }
@@ -179,10 +176,7 @@ struct RecipeEditor: View {
             rows = recipe.sortedItems.map { Row(ingredient: $0.ingredient, qty: Fmt.input($0.qty)) }
         } else {
             rows = prefill.isEmpty ? [Row()] : prefill.map { Row(ingredient: $0.ingredient, qty: Fmt.input($0.qty)) }
-            Task {
-                try? await Task.sleep(for: .milliseconds(500))
-                nameFocused = true
-            }
+            afterPresentation { nameFocused = true }
         }
         original = snapshot
         loaded = true

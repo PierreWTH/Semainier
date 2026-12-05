@@ -175,3 +175,20 @@ struct ToastOverlay: ViewModifier {
         .animation(.snappy, value: toast.message)
     }
 }
+
+/// Message d'erreur d'un formulaire d'édition (nom manquant…).
+struct FormError: View {
+    var text: String
+
+    var body: some View {
+        Text(text).foregroundStyle(Color.overTarget).font(.subheadline.weight(.semibold))
+    }
+}
+
+/// Lance `action` une fois la sheet présentée (ou refermée) : un focus donné pendant l'animation n'ouvre pas le clavier.
+func afterPresentation(_ delay: Duration = .milliseconds(500), _ action: @escaping () -> Void) {
+    Task {
+        try? await Task.sleep(for: delay)
+        action()
+    }
+}
