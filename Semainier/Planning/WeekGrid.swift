@@ -624,7 +624,7 @@ final class WeekGridLayout: UICollectionViewLayout {
 final class SeparatorView: UICollectionReusableView {
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = UIColor(named: "filet")
+        backgroundColor = UIColor(Color.hairline)
     }
 
     required init?(coder: NSCoder) { fatalError() }
