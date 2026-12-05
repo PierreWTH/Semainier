@@ -254,3 +254,34 @@ struct ShortcutChips<Value: Hashable>: View {
         }
     }
 }
+
+/// Habillage d'une feuille de saisie : fond de l'appli, titre en ligne, « Annuler » à gauche et le bouton qui valide
+/// à droite. `action` ferme elle-même la feuille (un éditeur la garde ouverte tant qu'un champ manque).
+private struct FormSheetChrome: ViewModifier {
+    var title: String
+    var confirmTitle: String
+    var canConfirm: Bool
+    var action: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    func body(content: Content) -> some View {
+        content
+            .screenBackground()
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(confirmTitle, role: .confirm, action: action).disabled(!canConfirm)
+                }
+            }
+    }
+}
+
+extension View {
+    /// Voir `FormSheetChrome`. À poser sur la racine de la `NavigationStack` de la feuille.
+    func formSheet(_ title: String, confirm confirmTitle: String, enabled: Bool = true,
+                   action: @escaping () -> Void) -> some View {
+        modifier(FormSheetChrome(title: title, confirmTitle: confirmTitle, canConfirm: enabled, action: action))
+    }
+}

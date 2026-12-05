@@ -65,18 +65,9 @@ struct FreeMealSheet: View {
                 }
                 .listRowBackground(Color.surface)
             }
-            .screenBackground()
-            .navigationTitle(FreeMeal.defaultName)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(initial == nil ? "Ajouter" : "Enregistrer", role: .confirm) {
-                        if let meal { onDone(meal) }
-                        dismiss()
-                    }
-                    .disabled(meal == nil)
-                }
+            .formSheet(FreeMeal.defaultName, confirm: initial == nil ? "Ajouter" : "Enregistrer", enabled: meal != nil) {
+                if let meal { onDone(meal) }
+                dismiss()
             }
         }
         .presentationDetents([.medium, .large])

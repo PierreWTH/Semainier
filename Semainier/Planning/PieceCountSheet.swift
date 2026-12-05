@@ -28,17 +28,9 @@ struct PieceCountSheet: View {
                 }
                 .listRowBackground(Color.surface)
             }
-            .screenBackground()
-            .navigationTitle(recipe.name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(confirmTitle ?? (initial == nil ? "Ajouter" : "Enregistrer"), role: .confirm) {
-                        onDone(count)
-                        dismiss()
-                    }
-                }
+            .formSheet(recipe.name, confirm: confirmTitle ?? (initial == nil ? "Ajouter" : "Enregistrer")) {
+                onDone(count)
+                dismiss()
             }
         }
         .presentationDetents([.height(330)])

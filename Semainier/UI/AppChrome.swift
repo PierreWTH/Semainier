@@ -151,19 +151,10 @@ struct TargetsSheet: View {
                 }
                 .listRowBackground(Color.surface)
             }
-            .screenBackground()
-            .navigationTitle("Mes objectifs")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Enregistrer", role: .confirm) {
-                        settings.targets = Macros(kcal: kcal, p: Fmt.parse(p) ?? 0, c: Fmt.parse(c) ?? 0, f: Fmt.parse(f) ?? 0)
-                        toast.show("Objectifs enregistrés")
-                        dismiss()
-                    }
-                    .disabled(kcal <= 0)
-                }
+            .formSheet("Mes objectifs", confirm: "Enregistrer", enabled: kcal > 0) {
+                settings.targets = Macros(kcal: kcal, p: Fmt.parse(p) ?? 0, c: Fmt.parse(c) ?? 0, f: Fmt.parse(f) ?? 0)
+                toast.show("Objectifs enregistrés")
+                dismiss()
             }
         }
         .presentationDetents([.medium, .large])

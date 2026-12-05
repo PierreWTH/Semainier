@@ -125,13 +125,7 @@ struct RecipeEditor: View {
                 }
                 .listRowBackground(Color.surface)
             }
-            .screenBackground()
-            .navigationTitle(recipe == nil ? "Nouvelle recette" : "Modifier la recette")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Enregistrer", role: .confirm, action: save) }
-            }
+            .formSheet(recipe == nil ? "Nouvelle recette" : "Modifier la recette", confirm: "Enregistrer", action: save)
             .sheet(item: $picking) { target in
                 IngredientPicker { ing in
                     if let i = rows.firstIndex(where: { $0.id == target.id }) {

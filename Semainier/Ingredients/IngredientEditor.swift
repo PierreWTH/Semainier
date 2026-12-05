@@ -211,13 +211,7 @@ struct IngredientEditor: View {
                 }
                 .listRowBackground(Color.surface)
             }
-            .screenBackground()
-            .navigationTitle(target.ingredient == nil ? "Nouvel ingrédient" : "Modifier l'ingrédient")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Enregistrer", role: .confirm, action: save) }
-            }
+            .formSheet(target.ingredient == nil ? "Nouvel ingrédient" : "Modifier l'ingrédient", confirm: "Enregistrer", action: save)
             .alert("Supprimer cet ingrédient ?", isPresented: $confirmDelete) {
                 Button("Annuler", role: .cancel) {}
                 Button("Supprimer", role: .destructive) {

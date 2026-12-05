@@ -53,18 +53,10 @@ struct QuantitySheet: View {
                 }
                 .listRowBackground(Color.surface)
             }
-            .screenBackground()
-            .navigationTitle(ingredient.name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(confirmTitle ?? (initial == nil ? "Ajouter" : "Enregistrer"), role: .confirm) {
-                        if let qty { onDone(qty) }
-                        dismiss()
-                    }
-                    .disabled(qty == nil)
-                }
+            .formSheet(ingredient.name, confirm: confirmTitle ?? (initial == nil ? "Ajouter" : "Enregistrer"),
+                       enabled: qty != nil) {
+                if let qty { onDone(qty) }
+                dismiss()
             }
         }
         .presentationDetents([.height((byPiece ? 340 : 210) + (original != nil ? 70 : 0))])

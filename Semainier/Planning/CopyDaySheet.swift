@@ -35,19 +35,10 @@ struct CopyDaySheet: View {
                 }
                 .listRowBackground(Color.surface)
             }
-            .screenBackground()
-            .navigationTitle("Copier le \(Days.longLabel(source).lowercased())")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Copier", role: .confirm) {
-                        PlanActions.copy(day: source, to: selected, in: context)
-                        toast.show("Copié vers \(selected.count) jour\(selected.count > 1 ? "s" : "")")
-                        dismiss()
-                    }
-                    .disabled(selected.isEmpty)
-                }
+            .formSheet("Copier le \(Days.longLabel(source).lowercased())", confirm: "Copier", enabled: !selected.isEmpty) {
+                PlanActions.copy(day: source, to: selected, in: context)
+                toast.show("Copié vers \(selected.count) jour\(selected.count > 1 ? "s" : "")")
+                dismiss()
             }
         }
         .presentationDetents([.medium, .large])
