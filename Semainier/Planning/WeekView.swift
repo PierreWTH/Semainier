@@ -409,27 +409,31 @@ struct WeekView: View {
             drag.uid = e.uid
             return NSItemProvider(object: e.uid as NSString)
         } preview: { chipPreview(e) }
-        .contextMenu {
-            Button("Ouvrir \(Days.longLabel(d))", systemImage: "calendar") { openDay(d) }
-            if let r = e.recipe {
-                Button("Voir la recette", systemImage: "fork.knife") { viewingRecipe = RecipeEditTarget(recipe: r) }
-                if r.byPiece {
-                    Button("Modifier le nombre", systemImage: "number") { dishEdit = .pieces(e) }
-                }
-            } else if let g = e.ingredient {
-                Button("Voir l'ingrédient", systemImage: "leaf") { viewingIngredient = IngredientEditTarget(ingredient: g) }
-            } else if e.isFree {
-                Button("Modifier le repas libre", systemImage: "pencil") { dishEdit = .freeMeal(e) }
+        .contextMenu { entryMenu(e, day: d, slot: s) }
+    }
+
+    /// Menu de l'appui long sur un plat : l'ouvrir, le modifier, le copier, le déplacer ou le retirer.
+    @ViewBuilder
+    private func entryMenu(_ e: PlanEntry, day d: DayKey, slot s: Meal) -> some View {
+        Button("Ouvrir \(Days.longLabel(d))", systemImage: "calendar") { openDay(d) }
+        if let r = e.recipe {
+            Button("Voir la recette", systemImage: "fork.knife") { viewingRecipe = RecipeEditTarget(recipe: r) }
+            if r.byPiece {
+                Button("Modifier le nombre", systemImage: "number") { dishEdit = .pieces(e) }
             }
-            Menu("Copier vers", systemImage: "plus.square.on.square") {
-                dayButtons(except: d) { duplicate(e, day: $0, slot: s) }
-            }
-            Menu("Déplacer vers", systemImage: "arrow.left.arrow.right") {
-                dayButtons(except: d) { move(e, day: $0, slot: s) }
-            }
-            Button("Retirer", systemImage: "trash", role: .destructive) {
-                withAnimation(.snappy) { context.delete(e) }
-            }
+        } else if let g = e.ingredient {
+            Button("Voir l'ingrédient", systemImage: "leaf") { viewingIngredient = IngredientEditTarget(ingredient: g) }
+        } else if e.isFree {
+            Button("Modifier le repas libre", systemImage: "pencil") { dishEdit = .freeMeal(e) }
+        }
+        Menu("Copier vers", systemImage: "plus.square.on.square") {
+            dayButtons(except: d) { duplicate(e, day: $0, slot: s) }
+        }
+        Menu("Déplacer vers", systemImage: "arrow.left.arrow.right") {
+            dayButtons(except: d) { move(e, day: $0, slot: s) }
+        }
+        Button("Retirer", systemImage: "trash", role: .destructive) {
+            withAnimation(.snappy) { context.delete(e) }
         }
     }
 
@@ -443,27 +447,7 @@ struct WeekView: View {
                     unfolded.toggle(ref)
                 }
             } label: {
-                HStack(alignment: .top, spacing: 4) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        // Même taille que les noms de plats, quel que soit le nombre : pas de rétrécissement,
-                        // retour à la ligne si besoin.
-                        Text("\(lone.count) ingrédients")
-                            .font(.system(size: size.tileName, weight: .semibold)).lineSpacing(size.tileLeading)
-                            .monospacedDigit()
-                            .lineLimit(2).multilineTextAlignment(.leading)
-                            .foregroundStyle(Color.textPrimary)
-                        Text(Fmt.kcal(kcal))
-                            .font(.system(size: size.tileMeta)).foregroundStyle(Color.textSecondary).monospacedDigit()
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: size.tileMeta, weight: .semibold)).foregroundStyle(Color.accentColor)
-                        .rotationEffect(.degrees(folded ? 0 : 180))
-                        .padding(.top, 2)
-                }
-                .padding(EdgeInsets(top: 8, leading: 9, bottom: 9, trailing: 9))
-                .background(Color.gridCell)
-                .contentShape(.rect)
+                groupHeader(count: lone.count, kcal: kcal, folded: folded)
             }
             .buttonStyle(.plain)
             .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.gridCell))
@@ -491,6 +475,31 @@ struct WeekView: View {
             .accessibilityHidden(folded)
         }
         .gridCard()
+    }
+
+    /// « 4 ingrédients », « 240 kcal » et le chevron qui déplie.
+    private func groupHeader(count: Int, kcal: Double, folded: Bool) -> some View {
+        HStack(alignment: .top, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
+                // Même taille que les noms de plats, quel que soit le nombre : pas de rétrécissement,
+                // retour à la ligne si besoin.
+                Text("\(count) ingrédients")
+                    .font(.system(size: size.tileName, weight: .semibold)).lineSpacing(size.tileLeading)
+                    .monospacedDigit()
+                    .lineLimit(2).multilineTextAlignment(.leading)
+                    .foregroundStyle(Color.textPrimary)
+                Text(Fmt.kcal(kcal))
+                    .font(.system(size: size.tileMeta)).foregroundStyle(Color.textSecondary).monospacedDigit()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.down")
+                .font(.system(size: size.tileMeta, weight: .semibold)).foregroundStyle(Color.accentColor)
+                .rotationEffect(.degrees(folded ? 0 : 180))
+                .padding(.top, 2)
+        }
+        .padding(EdgeInsets(top: 8, leading: 9, bottom: 9, trailing: 9))
+        .background(Color.gridCell)
+        .contentShape(.rect)
     }
 
     /// Plat glissé lâché sur une case : copié à la fin de la case.

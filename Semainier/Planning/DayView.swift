@@ -249,67 +249,14 @@ struct DayView: View {
         .padding(.horizontal, 4)
     }
 
-    @ViewBuilder
     /// `lone` : les ingrédients seuls du repas, qu'un appui long sur l'un d'eux propose d'enregistrer comme recette.
     private func entryRow(_ e: PlanEntry, lone: [PlanEntry]) -> some View {
         let open = expanded.contains(e.persistentModelID)
-        let t = e.totals
-        VStack(alignment: .leading, spacing: 0) {
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
-                Button {
-                    if e.isFree {
-                        dishEdit = .freeMeal(e)
-                    } else if e.ingredient != nil {
-                        dishEdit = .quantity(e)
-                    } else {
-                        withAnimation(.snappy) {
-                            expanded.toggle(e.persistentModelID)
-                        }
-                    }
-                } label: {
-                    VStack(alignment: .leading, spacing: 1) {
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            if e.isFree {
-                                Image(systemName: FreeMealStyle.icon)
-                                    .font(.system(size: size.dishMeta, weight: .semibold))
-                                    .foregroundStyle(Color.freeMeal)
-                                    .accessibilityHidden(true)
-                            }
-                            Text(e.title).lineLimit(1).truncationMode(.tail)
-                            // À la pièce : le nombre est dans la pastille à droite, pas en « ×2 ».
-                            if let r = e.recipe, !r.byPiece, e.x != 1 {
-                                Text(Fmt.x(e.x)).foregroundStyle(Color.accentColor).fixedSize()
-                            }
-                            // Plat (recette) : chevron pour montrer qu'il se déplie. Ingrédient seul : rien.
-                            if e.recipe != nil {
-                                Image(systemName: "chevron.down")
-                                    .font(.system(size: size.chevron, weight: .bold))
-                                    .foregroundStyle(Color.textTertiary)
-                                    .rotationEffect(.degrees(open ? 180 : 0))
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        .font(.system(size: size.dishName, weight: .semibold))
-                        Group {
-                            if let m = e.free {
-                                // « ≈ 1 200 kcal · estimé », ou les macros quand elles sont précisées.
-                                Text("\(Text(FreeMealStyle.kcal(m)).foregroundStyle(Color.freeMeal)) · \(m.hasMacros ? MacroLine.text(t) : Text("estimé"))")
-                            } else if let g = e.ingredient {
-                                Text("\(Fmt.cook(e.qty * e.x, unit: g.unit)) · \(MacroLine.summary(t))")
-                            } else {
-                                MacroLine.summary(t)
-                            }
-                        }
-                        .font(.system(size: size.dishMeta)).foregroundStyle(Color.textSecondary)
-                        .lineLimit(1)
-                    }
-                    .monospacedDigit()
-                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-                    .padding(.vertical, 8)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(e.isFree ? "Modifier le repas libre" : e.ingredient != nil ? "Modifier la quantité" : open ? "Masquer les ingrédients" : "Afficher les ingrédients")
+                Button { tap(e) } label: { entryLabel(e, open: open) }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(e.isFree ? "Modifier le repas libre" : e.ingredient != nil ? "Modifier la quantité" : open ? "Masquer les ingrédients" : "Afficher les ingrédients")
 
                 // Plat à la pièce : « 2 pièces » en pastille, toucher pour changer le nombre.
                 if let r = e.recipe, r.byPiece {
@@ -343,44 +290,110 @@ struct DayView: View {
             }
 
             if open, let r = e.recipe {
-                let items = r.sortedItems.filter { $0.ingredient != nil }
-                VStack(spacing: 0) {
-                    ForEach(items) { it in
-                        if let g = it.ingredient {
-                            let q = e.qty(for: it) * e.x
-                            // Toute la ligne ouvre la saisie ; la quantité en pastille montre que c'est modifiable.
-                            Button { dishEdit = .line(e, it) } label: {
-                                HStack(alignment: .center) {
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(g.name).font(.system(size: size.ingName))
-                                        let m = g.macros(qty: q)
-                                        MacroLine.summary(m)
-                                            .font(.system(size: size.ingMeta)).foregroundStyle(Color.textSecondary)
-                                            .monospacedDigit()
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    Spacer(minLength: 8)
-                                    QuantityChip(text: Fmt.cook(q, unit: g.unit), modified: e.isOverridden(it))
-                                }
-                                .frame(minHeight: 32)
-                                .padding(EdgeInsets(top: 6, leading: 26, bottom: 6, trailing: 10))
-                                .contentShape(.rect)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityHint("Modifier la quantité pour ce plat")
-                            if it.persistentModelID != items.last?.persistentModelID {
-                                Rectangle().fill(Color.cardHairline).frame(height: 1).padding(.leading, 26)
-                            }
-                        }
-                    }
-                }
-                .padding(.vertical, 2)
-                .background { Rectangle().fill(Color.expandedBackground) }
-                .overlay(alignment: .top) { Color.cardHairline.frame(height: 1) }
-                // Fondu seul : la carte s'agrandit ou se réduit, la liste ne glisse plus par-dessus le titre.
-                .transition(.opacity)
+                recipeItems(e, r)
+                    // Fondu seul : la carte s'agrandit ou se réduit, la liste ne glisse plus par-dessus le titre.
+                    .transition(.opacity)
             }
         }
+    }
+
+    /// Repas libre ou ingrédient seul : leur saisie. Plat : se déplie.
+    private func tap(_ e: PlanEntry) {
+        if e.isFree {
+            dishEdit = .freeMeal(e)
+        } else if e.ingredient != nil {
+            dishEdit = .quantity(e)
+        } else {
+            withAnimation(.snappy) { expanded.toggle(e.persistentModelID) }
+        }
+    }
+
+    /// Nom du plat (avec « ×1,5 » et le chevron d'un plat), puis sa ligne de détail.
+    private func entryLabel(_ e: PlanEntry, open: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                if e.isFree {
+                    Image(systemName: FreeMealStyle.icon)
+                        .font(.system(size: size.dishMeta, weight: .semibold))
+                        .foregroundStyle(Color.freeMeal)
+                        .accessibilityHidden(true)
+                }
+                Text(e.title).lineLimit(1).truncationMode(.tail)
+                // À la pièce : le nombre est dans la pastille à droite, pas en « ×2 ».
+                if let r = e.recipe, !r.byPiece, e.x != 1 {
+                    Text(Fmt.x(e.x)).foregroundStyle(Color.accentColor).fixedSize()
+                }
+                // Plat (recette) : chevron pour montrer qu'il se déplie. Ingrédient seul : rien.
+                if e.recipe != nil {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: size.chevron, weight: .bold))
+                        .foregroundStyle(Color.textTertiary)
+                        .rotationEffect(.degrees(open ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+            }
+            .font(.system(size: size.dishName, weight: .semibold))
+            entryDetail(e)
+                .font(.system(size: size.dishMeta)).foregroundStyle(Color.textSecondary)
+                .lineLimit(1)
+        }
+        .monospacedDigit()
+        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+        .padding(.vertical, 8)
+        .contentShape(.rect)
+    }
+
+    /// « ≈ 1 200 kcal · estimé » (repas libre), « 150 g · 540 kcal · G… » (ingrédient seul), « 540 kcal · G… » (plat).
+    private func entryDetail(_ e: PlanEntry) -> Text {
+        let t = e.totals
+        if let m = e.free {
+            // Les macros remplacent « estimé » quand elles sont précisées.
+            return Text("\(Text(FreeMealStyle.kcal(m)).foregroundStyle(Color.freeMeal)) · \(m.hasMacros ? MacroLine.text(t) : Text("estimé"))")
+        } else if let g = e.ingredient {
+            return Text("\(Fmt.cook(e.qty * e.x, unit: g.unit)) · \(MacroLine.summary(t))")
+        }
+        return MacroLine.summary(t)
+    }
+
+    /// Ingrédients d'un plat déplié, sur fond plus clair.
+    private func recipeItems(_ e: PlanEntry, _ r: Recipe) -> some View {
+        let items = r.sortedItems.filter { $0.ingredient != nil }
+        return VStack(spacing: 0) {
+            ForEach(items) { it in
+                if let g = it.ingredient {
+                    itemRow(e, it, g)
+                    if it.persistentModelID != items.last?.persistentModelID {
+                        Rectangle().fill(Color.cardHairline).frame(height: 1).padding(.leading, 26)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 2)
+        .background { Rectangle().fill(Color.expandedBackground) }
+        .overlay(alignment: .top) { Color.cardHairline.frame(height: 1) }
+    }
+
+    /// Un ingrédient du plat déplié. Toute la ligne ouvre la saisie ; la quantité en pastille montre que c'est modifiable.
+    private func itemRow(_ e: PlanEntry, _ it: RecipeItem, _ g: Ingredient) -> some View {
+        let q = e.qty(for: it) * e.x
+        return Button { dishEdit = .line(e, it) } label: {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(g.name).font(.system(size: size.ingName))
+                    MacroLine.summary(g.macros(qty: q))
+                        .font(.system(size: size.ingMeta)).foregroundStyle(Color.textSecondary)
+                        .monospacedDigit()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Spacer(minLength: 8)
+                QuantityChip(text: Fmt.cook(q, unit: g.unit), modified: e.isOverridden(it))
+            }
+            .frame(minHeight: 32)
+            .padding(EdgeInsets(top: 6, leading: 26, bottom: 6, trailing: 10))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Modifier la quantité pour ce plat")
     }
 }
 
