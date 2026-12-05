@@ -121,7 +121,7 @@ nonisolated enum OpenFoodFacts {
         let resolved = Nutrition.resolveKcal(kcal: shownKcal, kj: kj, macroKcal: macroKcal)
         let kcal = resolved.value
         let kcalNote = resolved.corrected
-            ? "Kcal corrigées : la fiche indiquait \(Fmt.n0(shownKcal ?? 0)) kcal, incohérent avec ses \(Fmt.n0(kj ?? 0)) kJ et ses macros."
+            ? "Kcal corrigées : la fiche indiquait \(Fmt.kcal(shownKcal ?? 0)), incohérent avec ses \(Fmt.n0(kj ?? 0)) kJ et ses macros."
             : nil
 
         let base = [product.product_name_fr, product.product_name]

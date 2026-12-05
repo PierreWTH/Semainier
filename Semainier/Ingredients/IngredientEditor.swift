@@ -320,10 +320,10 @@ struct IngredientEditor: View {
     private var hint: String {
         let estimate = d.macroKcal
         if let k = Fmt.parse(d.kcal), Nutrition.kcalLooksOff(kcal: k, macroKcal: estimate) {
-            return "⚠︎ \(Fmt.n0(k)) kcal ne colle pas avec les macros (environ \(Fmt.n0(estimate)) kcal). Vérifier l'étiquette, ou laisser « Kcal » vide pour utiliser le calcul."
+            return "⚠︎ \(Fmt.kcal(k)) ne colle pas avec les macros (environ \(Fmt.kcal(estimate))). Vérifier l'étiquette, ou laisser « Kcal » vide pour utiliser le calcul."
         }
         if estimate > 0 {
-            return "D'après les macros : environ \(Fmt.n0(estimate)) kcal. Laisser « Kcal » vide pour utiliser ce calcul."
+            return "D'après les macros : environ \(Fmt.kcal(estimate)). Laisser « Kcal » vide pour utiliser ce calcul."
         }
         return "Recopier les valeurs de l'étiquette ou d'une table nutritionnelle (Ciqual par exemple), \(d.unit.per)."
     }

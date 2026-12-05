@@ -72,7 +72,7 @@ struct AppChrome<Extra: View>: ViewModifier {
     private func bubble(_ m: Macros) -> some View {
         let color = Threshold.dayColor(m.kcal, target: settings.targetKcal, otherwise: .accentColor)
         return VStack(alignment: .trailing, spacing: 0) {
-            Text("\(Fmt.n0(m.kcal)) kcal")
+            Text(Fmt.kcal(m.kcal))
                 .font(.system(size: 16, weight: .semibold, design: .rounded))
                 .foregroundStyle(color)
                 .contentTransition(.numericText(value: m.kcal))

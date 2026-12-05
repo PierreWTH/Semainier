@@ -43,11 +43,14 @@ nonisolated enum Fmt {
         return v
     }
 
+    /// « 2 600 kcal »
+    static func kcal(_ v: Double) -> String { n0(v) + " kcal" }
+
     /// Écart à l'objectif : « +120 kcal », « −45 kcal », « pile ».
     static func diff(_ kcal: Double, target: Double) -> String {
         let d = (kcal - target).rounded()
         if d == 0 { return "pile" }
-        return (d > 0 ? "+" : "−") + n0(abs(d)) + " kcal"
+        return (d > 0 ? "+" : "−") + Fmt.kcal(abs(d))
     }
 
     /// `text` suivi de « pièce » ou « pièces » selon `v`.

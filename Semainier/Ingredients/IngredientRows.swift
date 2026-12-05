@@ -57,7 +57,7 @@ struct IngredientRow: View {
 
     /// « pour 100 g · 350 kcal · G 77,5 · P 7 · L 0,8 », sous le nom.
     static func valuesText(_ unit: Unit, kcal: Double, c: Double, p: Double, f: Double) -> some View {
-        Text("\(unit.per) · \(Fmt.n0(kcal)) kcal · \(MacroLine.letter(.carbs)) \(Fmt.n1(c)) · \(MacroLine.letter(.protein)) \(Fmt.n1(p)) · \(MacroLine.letter(.fat)) \(Fmt.n1(f))")
+        Text("\(unit.per) · \(Fmt.kcal(kcal)) · \(MacroLine.letter(.carbs)) \(Fmt.n1(c)) · \(MacroLine.letter(.protein)) \(Fmt.n1(p)) · \(MacroLine.letter(.fat)) \(Fmt.n1(f))")
             .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
     }
 }

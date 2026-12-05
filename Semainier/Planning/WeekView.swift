@@ -122,7 +122,7 @@ struct WeekView: View {
         let average = HStack(alignment: .firstTextBaseline, spacing: 5) {
             Text(empty ? "—" : Fmt.n0(avg)).appFont(.weekAverage)
                 .foregroundStyle(empty ? Color.textTertiary : Threshold.dayColor(avg, target: target, otherwise: .textPrimary))
-            Text("/ \(Fmt.n0(target)) kcal en moyenne").font(.system(size: size.statsUnit)).foregroundStyle(Color.textSecondary)
+            Text("/ \(Fmt.kcal(target)) en moyenne").font(.system(size: size.statsUnit)).foregroundStyle(Color.textSecondary)
         }
         let count = Text("\(onTarget) / \(days.count) dans la cible")
             .font(.system(size: size.statsCount)).foregroundStyle(Color.textSecondary)
@@ -452,7 +452,7 @@ struct WeekView: View {
                             .monospacedDigit()
                             .lineLimit(2).multilineTextAlignment(.leading)
                             .foregroundStyle(Color.textPrimary)
-                        Text("\(Fmt.n0(kcal)) kcal")
+                        Text(Fmt.kcal(kcal))
                             .font(.system(size: size.tileMeta)).foregroundStyle(Color.textSecondary).monospacedDigit()
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -473,7 +473,7 @@ struct WeekView: View {
                     savingLone = LoneToRecipe(entries: lone)
                 }
             }
-            .accessibilityLabel(folded ? "\(lone.count) ingrédients seuls, \(Fmt.n0(kcal)) kcal" : "Replier les \(lone.count) ingrédients")
+            .accessibilityLabel(folded ? "\(lone.count) ingrédients seuls, \(Fmt.kcal(kcal))" : "Replier les \(lone.count) ingrédients")
             .accessibilityHint(folded ? "Afficher chaque ingrédient" : "")
 
             // Toujours présentes, rognées à une hauteur nulle quand c'est replié : seule la hauteur s'anime,
@@ -547,7 +547,7 @@ struct WeekView: View {
     }
 
     private func chipDetail(_ e: PlanEntry) -> Text {
-        let kcal = "\(Fmt.n0(e.totals.kcal)) kcal"
+        let kcal = Fmt.kcal(e.totals.kcal)
         switch e.kind {
         case .ingredient(let g, let q):
             return Text(Fmt.cook(q * e.x, unit: g.unit) + " · " + kcal)

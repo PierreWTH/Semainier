@@ -184,7 +184,7 @@ struct RecipePickerSheet: View {
                     check(on)
                     Text(r.name).foregroundStyle(.primary)
                     Spacer()
-                    Text("\(Fmt.n0(r.totals.kcal)) kcal\(r.byPiece ? " / pièce" : "")")
+                    Text("\(Fmt.kcal(r.totals.kcal))\(r.byPiece ? " / pièce" : "")")
                         .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
                 }
                 .contentShape(.rect)
