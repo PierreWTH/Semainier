@@ -33,7 +33,7 @@ struct ShoppingList {
     var isEmpty: Bool { lines.isEmpty }
 
     /// Rayons non vides, dans l'ordre du magasin. Dans chacun : ce qui reste à acheter d'abord, puis par nom.
-    /// `coches` : uid des ingrédients déjà dans le panier.
+    /// `checkedKeys` : uid des ingrédients déjà dans le panier.
     func byAisle(checkedKeys: Set<String>) -> [(aisle: Aisle, lines: [Line])] {
         Aisle.allCases.compactMap { aisle in
             let items = lines.filter { $0.ingredient.aisle == aisle }.sorted {

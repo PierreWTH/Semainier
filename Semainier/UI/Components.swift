@@ -74,7 +74,7 @@ struct QuantityParts {
     }
 }
 
-/// Cercle de sélection : contour 1,5 pt `texte3`, ou accent plein avec une coche.
+/// Cercle de sélection : contour 1,5 pt `textTertiary`, ou accent plein avec une coche.
 struct CheckCircle: View {
     var on: Bool
     var size: CGFloat = 24

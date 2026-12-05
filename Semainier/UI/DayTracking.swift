@@ -7,7 +7,7 @@ extension EnvironmentValues {
     @Entry var currentDay: DayKey = Days.today
 }
 
-/// Tient `today` à jour : passage de minuit, retour au premier plan. La vue racine le passe dans `aujourdhui`.
+/// Tient `today` à jour : passage de minuit, retour au premier plan. La vue racine le passe dans `currentDay`.
 struct DayTracking: ViewModifier {
     @Binding var today: DayKey
     @Environment(\.scenePhase) private var scenePhase

@@ -35,7 +35,7 @@ struct PrepRows: View {
     }
 
     /// Un groupe arrondi par plat : « Pâtes Bolo ⌄ ………… 4 portions » (comme les kcal d'une recette), les jours dessous.
-    /// Toucher déplie les quantités totales à préparer : des lignes **ajoutées** au groupe, sur `fondDeplie`, que la liste
+    /// Toucher déplie les quantités totales à préparer : des lignes **ajoutées** au groupe, sur `expandedBackground`, que la liste
     /// anime nativement. Agrandir une seule ligne faisait recharger la ligne (la carte disparaissait puis remontait).
     /// La recette s'ouvre par l'appui long.
     @ViewBuilder
@@ -103,7 +103,7 @@ struct PrepRows: View {
         }
     }
 
-    /// « Penne rigate ………… 280 g » : nom 16, quantité Rounded Semibold, unité Regular `texte2`.
+    /// « Penne rigate ………… 280 g » : nom 16, quantité Rounded Semibold, unité Regular `textSecondary`.
     private func line(_ g: Ingredient, _ qty: Double) -> some View {
         let q = QuantityParts(Fmt.cook(qty, unit: g.unit))
         return HStack(alignment: .firstTextBaseline, spacing: 12) {

@@ -58,7 +58,7 @@ private struct DishEditSheet: ViewModifier {
 }
 
 extension View {
-    /// Feuille de modification d'un plat (`EditionPlat`).
+    /// Feuille de modification d'un plat (`DishEdit`).
     func dishEdit(_ dishEdit: Binding<DishEdit?>) -> some View {
         modifier(DishEditSheet(dishEdit: dishEdit))
     }

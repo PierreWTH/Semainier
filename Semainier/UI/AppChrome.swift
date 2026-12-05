@@ -68,7 +68,7 @@ struct AppChrome<Extra: View>: ViewModifier {
             }
     }
 
-    /// Total du jour, en `ok` / `depassement` selon la cible, en accent sinon.
+    /// Total du jour, en `ok` / `overTarget` selon la cible, en accent sinon.
     private func bubble(_ m: Macros) -> some View {
         let color = Threshold.dayColor(m.kcal, target: settings.targetKcal, otherwise: .accentColor)
         return VStack(alignment: .trailing, spacing: 0) {

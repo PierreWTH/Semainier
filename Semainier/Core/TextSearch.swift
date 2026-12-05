@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated extension Sequence {
-    /// Éléments dont le nom répond à `query` (tous si elle est vide, voir `Recherche.correspond`), triés par nom
+    /// Éléments dont le nom répond à `query` (tous si elle est vide, voir `TextSearch.matches`), triés par nom
     /// comme dans le Finder (accents et chiffres compris : « Œuf » avec les O, « 2 » avant « 10 »).
     func filtered(_ query: String, name: (Element) -> String) -> [Element] {
         let words = TextSearch.words(query)

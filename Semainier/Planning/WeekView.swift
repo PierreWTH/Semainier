@@ -115,7 +115,7 @@ struct WeekView: View {
         .dishEdit($dishEdit)
     }
 
-    /// « 2 378 / 2 600 kcal en moyenne » (moyenne en `ok` / `depassement` selon la cible) et « 1 / 7 dans la cible ».
+    /// « 2 378 / 2 600 kcal en moyenne » (moyenne en `ok` / `overTarget` selon la cible) et « 1 / 7 dans la cible ».
     /// L'objectif n'a pas de bulle en vue Semaine : il est ici, et toucher la ligne ouvre « Mes objectifs ».
     private func stats(_ avg: Double, _ onTarget: Int, _ empty: Bool) -> some View {
         let target = settings.targetKcal

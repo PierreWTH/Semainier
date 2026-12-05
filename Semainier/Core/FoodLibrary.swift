@@ -41,7 +41,7 @@ nonisolated enum FoodLibrary {
     }
 
     /// Aliments dont le nom ou les autres noms répondent à `query` (aucun si elle est vide, voir
-    /// `Recherche.correspond`), sauf ceux déjà enregistrés sous le même nom. Ceux dont le nom commence par la
+    /// `TextSearch.matches`), sauf ceux déjà enregistrés sous le même nom. Ceux dont le nom commence par la
     /// recherche passent devant.
     static func search(_ query: String, excluding existingNames: [String] = [], from list: [RawFood] = foods)
         -> [RawFood] {

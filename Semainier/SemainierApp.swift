@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-/// Base de données de l'appli. Si elle ne s'ouvre pas, l'appli affiche `ErreurBaseView` au lieu de s'arrêter :
+/// Base de données de l'appli. Si elle ne s'ouvre pas, l'appli affiche `StoreErrorView` au lieu de s'arrêter :
 /// les données restent sur place tant qu'on ne choisit pas de repartir d'une base vide.
 @Observable
 final class Base {
@@ -119,7 +119,7 @@ struct RootView: View {
     }
 
     /// Anciens onglets Recettes / Ingrédients (préférence enregistrée, ou écrite par `shots.sh`) :
-    /// ouvre l'onglet Cuisine du bon côté. Lus en texte brut : ce ne sont plus des valeurs d'`Onglet`.
+    /// ouvre l'onglet Cuisine du bon côté. Lus en texte brut : ce ne sont plus des valeurs d'`AppTab`.
     private func migrateTab() {
         switch UserDefaults.standard.string(forKey: Prefs.tab) {
         case "recettes": kitchenMode = .dishes; tab = .kitchen
