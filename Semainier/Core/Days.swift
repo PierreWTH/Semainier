@@ -72,6 +72,8 @@ nonisolated enum Days {
     /// « 15 »
     static func dayNumber(_ key: DayKey) -> String { String(key % 100) }
     /// « Jeu 15 »
+    /// « lundi 5 » (VoiceOver, cases de la grille).
+    static func weekdayAndNumber(_ key: DayKey) -> String { weekday(key) + " " + dayNumber(key) }
     static func shortLabel(_ key: DayKey) -> String { shortWeekday(key) + " " + dayNumber(key) }
 
     /// « 15 octobre », « 1er novembre »

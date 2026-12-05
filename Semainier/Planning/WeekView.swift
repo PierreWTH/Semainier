@@ -218,7 +218,7 @@ struct WeekView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(Days.weekday(d)) \(Days.dayNumber(d)), \(Fmt.n0(kcal)) kilocalories, \(status.label)")
+        .accessibilityLabel("\(Days.weekdayAndNumber(d)), \(Fmt.n0(kcal)) kilocalories, \(status.label)")
         .accessibilityHint("Ouvrir le jour")
     }
 
@@ -333,8 +333,8 @@ struct WeekView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(list.isEmpty ? "\(Days.weekday(d)) \(Days.dayNumber(d)), \(s.name), rien de prévu"
-                            : "\(Days.weekday(d)) \(Days.dayNumber(d)), \(s.name), \(list.count) plat\(list.count > 1 ? "s" : ""), \(Fmt.n0(kcal)) kilocalories")
+        .accessibilityLabel(list.isEmpty ? "\(Days.weekdayAndNumber(d)), \(s.name), rien de prévu"
+                            : "\(Days.weekdayAndNumber(d)), \(s.name), \(list.count) plat\(list.count > 1 ? "s" : ""), \(Fmt.n0(kcal)) kilocalories")
         .accessibilityHint("Ouvrir le jour")
         .accessibilityIdentifier("cell-\(days.firstIndex(of: d) ?? -1)-\(s.rawValue)")
     }
@@ -401,7 +401,7 @@ struct WeekView: View {
             .contentShape(.contextMenuPreview, .rect(cornerRadius: grouped ? 0 : Radius.gridCell))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(Days.weekday(d)) \(Days.dayNumber(d)), \(s.name), \(e.title), \(e.isFree ? "repas libre, environ " : "")\(Fmt.n0(e.totals.kcal)) kilocalories")
+        .accessibilityLabel("\(Days.weekdayAndNumber(d)), \(s.name), \(e.title), \(e.isFree ? "repas libre, environ " : "")\(Fmt.n0(e.totals.kcal)) kilocalories")
         .accessibilityIdentifier("entry-\(e.title)")
         // Appui long : doigt immobile → menu ; doigt qui bouge → le plat se détache.
         // Le déposer ailleurs le duplique (« même petit-déj demain ») ; déplacer passe par le menu.
