@@ -37,10 +37,6 @@ extension Color {
     static let ok                = Color("ok")
     static let warning         = Color("warning")
 
-    // Écrans liste et sheets
-    static let groupedBackground        = Color("groupedBackground")
-    static let groupedSheetBackground   = Color("groupedSheetBackground")
-
     // Carte de repas (vue Jour)
     static let cardHairline        = Color("cardHairline")   // entre deux lignes d'une carte de repas
     static let expandedBackground        = Color("expandedBackground")   // ingrédients d'un plat déplié
@@ -101,13 +97,7 @@ enum Threshold {
 // MARK: - Espacements et rayons
 
 enum Spacing {
-    static let xs: CGFloat = 4
-    static let s: CGFloat = 8
-    static let m: CGFloat = 12
     static let margin: CGFloat = 16   // marge d'écran, padding de carte
-    static let l: CGFloat = 20
-    static let xl: CGFloat = 24
-    static let xxl: CGFloat = 32
 }
 
 /// Rayons d'angle (`Rayon` désigne déjà les rayons du magasin).
@@ -125,40 +115,32 @@ enum Radius {
 
 /// Styles à taille fixe de la DA, qui suivent quand même la taille de texte dynamique.
 enum AppFont {
-    case dayTotal        // Rounded 40 Bold
     case weekAverage   // Rounded 22 Bold — moyenne de la semaine
     case headerKcal       // Rounded 14 Semibold — total kcal dans l'en-tête d'un jour (grille)
     case mealBand       // 10,5 Bold, capitales +7 % — bande de repas de la grille
     case cardTotal       // Rounded 28 Bold, −1 % — total du jour dans la carte total
     case cardMacroValue // Rounded 16 Semibold — valeur de macro dans la carte total
     case counter         // Rounded 28 Bold — « 8 / 25 dans le panier »
-    case macroValue      // Rounded 22 Semibold — carte total
     case recipeKcal      // Rounded 17 Semibold
     case quantity         // Rounded 16 Semibold — pastille de quantité
     case shoppingQuantity  // Rounded 18 Semibold
     case stripDate      // Rounded 17 Semibold
     case dateStamp       // Rounded 13 Semibold
-    case mealHeader      // 13 Semibold, capitales +6 %
-    case macroLabel     // 11 Bold, capitales +7 %
     case stripWeekday      // 10 Semibold, capitales
 
     fileprivate var spec: (size: CGFloat, weight: Font.Weight, design: Font.Design, style: Font.TextStyle, tracking: CGFloat, allCaps: Bool) {
         switch self {
-        case .dayTotal:       (40, .bold,     .rounded, .largeTitle,  -0.8, false)
         case .weekAverage:  (22, .bold,     .rounded, .title2,       0,   false)
         case .headerKcal:      (14, .semibold, .rounded, .subheadline,  0,   false)
         case .mealBand:      (10.5, .bold,   .default, .caption2,     0.74, true)
         case .cardTotal:      (28, .bold,     .rounded, .title,       -0.28, false)
         case .cardMacroValue:(16, .semibold, .rounded, .callout,      0,   false)
         case .counter:        (28, .bold,     .rounded, .title,        0,   false)
-        case .macroValue:     (22, .semibold, .rounded, .title2,       0,   false)
         case .recipeKcal:     (17, .semibold, .rounded, .headline,     0,   false)
         case .quantity:        (16, .semibold, .rounded, .callout,      0,   false)
         case .shoppingQuantity: (18, .semibold, .rounded, .body,         0,   false)
         case .stripDate:     (17, .semibold, .rounded, .headline,     0,   false)
         case .dateStamp:      (13, .semibold, .rounded, .footnote,     0,   false)
-        case .mealHeader:     (13, .semibold, .default, .footnote,     0.8, true)
-        case .macroLabel:    (11, .bold,     .default, .caption2,     0.8, true)
         case .stripWeekday:     (10, .semibold, .default, .caption2,     0.5, true)
         }
     }
