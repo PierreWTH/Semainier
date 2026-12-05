@@ -17,8 +17,6 @@ struct FreeMealSheet: View {
     @State private var f = ""
     @State private var showsMacros = false
     @FocusState private var kcalFocused: Bool
-    @ScaledMetric(relativeTo: .largeTitle) private var valueSize: CGFloat = 34
-    @ScaledMetric(relativeTo: .title2) private var unitSize: CGFloat = 22
 
     private static let shortcuts: [Double] = [500, 800, 1000, 1500]
 
@@ -42,39 +40,13 @@ struct FreeMealSheet: View {
                     }
 
                     Section {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text("≈").font(.system(size: unitSize, weight: .semibold)).foregroundStyle(Color.freeMeal)
-                            TextField("0", text: $kcalText)
-                                .keyboardType(.numberPad)
-                                .focused($kcalFocused)
-                                .font(.system(size: valueSize, weight: .bold, design: .rounded)).monospacedDigit()
-                            Text("kcal").font(.system(size: unitSize)).foregroundStyle(Color.textSecondary)
-                        }
-                        .padding(.horizontal, 10).padding(.vertical, 4)
-                        .overlay(RoundedRectangle(cornerRadius: Radius.chip)
-                            .strokeBorder(kcalFocused ? Color.accentColor : .clear, lineWidth: 2))
-                        .listRowInsets(EdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10))
+                        LargeNumberField(text: $kcalText, unit: "kcal", keyboard: .numberPad, focused: $kcalFocused,
+                                         prefix: Text("≈").fontWeight(.semibold).foregroundStyle(Color.freeMeal))
 
-                        HStack(spacing: 8) {
-                            ForEach(Self.shortcuts, id: \.self) { v in
-                                let on = kcal == v
-                                Button { kcalText = Fmt.input(v) } label: {
-                                    Text(Fmt.n0(v))
-                                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                                        .monospacedDigit()
-                                        .lineLimit(1).minimumScaleFactor(0.8)
-                                        .frame(maxWidth: .infinity, minHeight: 36)
-                                        .foregroundStyle(on ? Color.onAccent : Color.accentColor)
-                                        .background(on ? Color.accentColor : Color.accentSoft,
-                                                    in: .rect(cornerRadius: Radius.chip))
-                                        .contentShape(.rect)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("\(Fmt.n0(v)) kilocalories")
-                                .accessibilityAddTraits(on ? .isSelected : [])
-                            }
-                        }
-                        .sensoryFeedback(.selection, trigger: kcal)
+                        ShortcutChips(values: Self.shortcuts, selected: kcal, title: { Fmt.n0($0) },
+                                      accessibilityLabel: { "\(Fmt.n0($0)) kilocalories" },
+                                      pick: { kcalText = Fmt.input($0) })
+                            .sensoryFeedback(.selection, trigger: kcal)
                     } header: {
                         Text("Calories estimées")
                     } footer: {
@@ -129,7 +101,7 @@ struct FreeMealSheet: View {
         let fromMacros = Macros(p: Fmt.parse(p) ?? 0, c: Fmt.parse(c) ?? 0, f: Fmt.parse(f) ?? 0).kcalFromMacros
         guard fromMacros > 0 else { return "Facultatif. Sans macros, seules les kcal comptent." }
         guard let kcal, abs(fromMacros - kcal) / kcal > 0.15 else { return nil }
-        return "Ces macros font ≈ \(Fmt.n0(fromMacros)) kcal."
+        return "Ces macros font ≈ \(Fmt.kcal(fromMacros))."
     }
 }
 
@@ -138,5 +110,5 @@ enum FreeMealStyle {
     static let icon = "takeoutbag.and.cup.and.straw"
 
     /// « ≈ 1 200 kcal »
-    static func kcal(_ m: FreeMeal) -> String { "≈ \(Fmt.n0(m.kcal)) kcal" }
+    static func kcal(_ m: FreeMeal) -> String { "≈ " + Fmt.kcal(m.kcal) }
 }

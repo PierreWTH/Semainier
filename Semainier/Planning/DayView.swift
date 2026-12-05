@@ -78,7 +78,7 @@ struct DayView: View {
                 Text(Fmt.n0(t.kcal)).appFont(.cardTotal)
                     .foregroundStyle(t.kcal == 0 ? Color.textTertiary : over ? Color.overTarget : Color.textPrimary)
                     .contentTransition(.numericText(value: t.kcal))
-                Text("/ \(Fmt.n0(target)) kcal").font(.system(size: size.totalUnit)).foregroundStyle(Color.textSecondary)
+                Text("/ \(Fmt.kcal(target))").font(.system(size: size.totalUnit)).foregroundStyle(Color.textSecondary)
             }
             .monospacedDigit()
             TargetBar(value: t.kcal, target: target, color: .kcalFill, track: .totalCardTrack, height: 6)
@@ -295,9 +295,9 @@ struct DayView: View {
                                 // « ≈ 1 200 kcal · estimé », ou les macros quand elles sont précisées.
                                 Text("\(Text(FreeMealStyle.kcal(m)).foregroundStyle(Color.freeMeal)) · \(m.hasMacros ? MacroLine.text(t) : Text("estimé"))")
                             } else if let g = e.ingredient {
-                                Text("\(Fmt.cook(e.qty * e.x, unit: g.unit)) · \(Fmt.n0(t.kcal)) kcal · \(MacroLine.text(t))")
+                                Text("\(Fmt.cook(e.qty * e.x, unit: g.unit)) · \(MacroLine.summary(t))")
                             } else {
-                                Text("\(Fmt.n0(t.kcal)) kcal · \(MacroLine.text(t))")
+                                MacroLine.summary(t)
                             }
                         }
                         .font(.system(size: size.dishMeta)).foregroundStyle(Color.textSecondary)
@@ -354,7 +354,7 @@ struct DayView: View {
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(g.name).font(.system(size: size.ingName))
                                         let m = g.macros(qty: q)
-                                        Text("\(Fmt.n0(m.kcal)) kcal · \(MacroLine.text(m))")
+                                        MacroLine.summary(m)
                                             .font(.system(size: size.ingMeta)).foregroundStyle(Color.textSecondary)
                                             .monospacedDigit()
                                     }

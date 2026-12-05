@@ -17,8 +17,6 @@ struct QuantitySheet: View {
     /// Ingrédient à la pièce : nombre entier, choisi avec − / + comme pour un plat à la pièce.
     @State private var count = 1
     @FocusState private var focused: Bool
-    @ScaledMetric(relativeTo: .largeTitle) private var valueSize: CGFloat = 34
-    @ScaledMetric(relativeTo: .title2) private var unitSize: CGFloat = 22
 
     private var byPiece: Bool { ingredient.unit == .pc }
     private var qty: Double? { byPiece ? Double(count) : Fmt.parse(text).flatMap { $0 > 0 ? $0 : nil } }
@@ -31,27 +29,14 @@ struct QuantitySheet: View {
                         if byPiece {
                             PieceStepper(count: $count)
                         } else {
-                            HStack(alignment: .firstTextBaseline) {
-                                TextField("0", text: $text)
-                                    .keyboardType(.decimalPad)
-                                    .focused($focused)
-                                    .font(.system(size: valueSize, weight: .bold, design: .rounded)).monospacedDigit()
-                                Text(ingredient.unit.short)
-                                    .font(.system(size: unitSize)).foregroundStyle(Color.textSecondary)
-                            }
-                            .padding(.horizontal, 10).padding(.vertical, 4)
-                            // Contour concentrique à la case de la liste : même écart (6 pt) sur les quatre côtés.
-                            .overlay(ConcentricRectangle()
-                                .stroke(focused ? Color.accentColor : .clear, lineWidth: 2)
-                                .padding(1))
-                            .listRowInsets(EdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6))
+                            LargeNumberField(text: $text, unit: ingredient.unit.short, focused: $focused)
                         }
                     } header: {
                         Text(byPiece ? "Nombre de pièces" : "Quantité")
                     } footer: {
                         let m = ingredient.macros(qty: qty ?? 0)
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("\(Fmt.n0(m.kcal)) kcal · \(MacroLine.text(m, unit: " g"))")
+                            MacroLine.summary(m, unit: " g")
                                 .font(.subheadline).foregroundStyle(Color.textSecondary)
                             if let note { Text(note) }
                         }

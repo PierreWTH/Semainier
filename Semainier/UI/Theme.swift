@@ -127,6 +127,8 @@ enum AppFont {
     case stripDate      // Rounded 17 Semibold
     case dateStamp       // Rounded 13 Semibold
     case stripWeekday      // 10 Semibold, capitales
+    case inputValue      // Rounded 34 Bold — grand nombre saisi (quantité, kcal, pièces)
+    case inputUnit       // 22 Regular — son unité
 
     fileprivate var spec: (size: CGFloat, weight: Font.Weight, design: Font.Design, style: Font.TextStyle, tracking: CGFloat, allCaps: Bool) {
         switch self {
@@ -142,6 +144,8 @@ enum AppFont {
         case .stripDate:     (17, .semibold, .rounded, .headline,     0,   false)
         case .dateStamp:      (13, .semibold, .rounded, .footnote,     0,   false)
         case .stripWeekday:     (10, .semibold, .default, .caption2,     0.5, true)
+        case .inputValue:     (34, .bold,     .rounded, .largeTitle,   0,   false)
+        case .inputUnit:      (22, .regular,  .default, .title2,       0,   false)
         }
     }
 }
@@ -165,7 +169,7 @@ private struct AppFontModifier: ViewModifier {
 }
 
 extension View {
-    /// Applique un style de la DA. Ex. : `Text("2 360").police(.totalJour)`
+    /// Applique un style de la DA. Ex. : `Text("2 360").appFont(.cardTotal)`
     func appFont(_ appFont: AppFont) -> some View { modifier(AppFontModifier(appFont)) }
 }
 

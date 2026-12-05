@@ -12,6 +12,11 @@ struct MacroLine: View {
             .monospacedDigit()
     }
 
+    /// « 165 kcal · G 0 · P 41 · L 3 g »
+    static func summary(_ m: Macros, unit: String = "") -> Text {
+        Text("\(Fmt.kcal(m.kcal)) · \(text(m, unit: unit))")
+    }
+
     static func letter(_ macro: Macro) -> Text {
         Text(macro.letter).bold().foregroundStyle(macro.textColor)
     }
@@ -22,7 +27,7 @@ struct IngredientMacros: View {
     var m: Macros
 
     var body: some View {
-        Text("\(Fmt.n0(m.kcal)) kcal · \(MacroLine.text(m, unit: " g"))")
+        MacroLine.summary(m, unit: " g")
             .font(.footnote).foregroundStyle(Color.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -190,5 +195,62 @@ func afterPresentation(_ delay: Duration = .milliseconds(500), _ action: @escapi
     Task {
         try? await Task.sleep(for: delay)
         action()
+    }
+}
+
+/// Grand nombre à saisir suivi de son unité (« 150 g », « ≈ 800 kcal »), entouré d'accent quand il a le focus.
+/// Ligne de formulaire à part entière : le contour reste concentrique à la case, 6 pt sur les quatre côtés.
+struct LargeNumberField: View {
+    @Binding var text: String
+    var unit: String
+    var keyboard: UIKeyboardType = .decimalPad
+    var focused: FocusState<Bool>.Binding
+    /// Signe avant le nombre (« ≈ » d'un repas libre).
+    var prefix: Text? = nil
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if let prefix { prefix.appFont(.inputUnit) }
+            TextField("0", text: $text)
+                .keyboardType(keyboard)
+                .focused(focused)
+                .appFont(.inputValue)
+            Text(unit).appFont(.inputUnit).foregroundStyle(Color.textSecondary)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 4)
+        .overlay(ConcentricRectangle()
+            .stroke(focused.wrappedValue ? Color.accentColor : .clear, lineWidth: 2)
+            .padding(1))
+        .listRowInsets(EdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6))
+    }
+}
+
+/// Rangée de raccourcis (1 · 2 · 3 pièces, 500 · 800 kcal…) ; celui qui vaut la valeur actuelle est plein.
+struct ShortcutChips<Value: Hashable>: View {
+    var values: [Value]
+    var selected: Value?
+    var title: (Value) -> String
+    var accessibilityLabel: (Value) -> String
+    var pick: (Value) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(values, id: \.self) { v in
+                let on = selected == v
+                Button { pick(v) } label: {
+                    Text(title(v))
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                        .monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .foregroundStyle(on ? Color.onAccent : Color.accentColor)
+                        .background(on ? Color.accentColor : Color.accentSoft, in: .rect(cornerRadius: Radius.chip))
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(accessibilityLabel(v))
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
     }
 }
