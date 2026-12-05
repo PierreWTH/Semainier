@@ -293,10 +293,10 @@ nonisolated struct FreeMeal: Equatable {
 
 @Model
 final class AppSettings {
-    var targetKcal: Double = 2600
-    var targetP: Double = 160
-    var targetC: Double = 310
-    var targetF: Double = 80
+    var targetKcal: Double = Macros.defaultTargets.kcal
+    var targetP: Double = Macros.defaultTargets.p
+    var targetC: Double = Macros.defaultTargets.c
+    var targetF: Double = Macros.defaultTargets.f
     var shopDays: [Int] = [0, 1, 2, 3, 4, 5, 6]
     /// uid des ingrédients cochés dans la liste de courses.
     var checked: [String] = []

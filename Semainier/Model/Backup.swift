@@ -6,7 +6,11 @@ import UniformTypeIdentifiers
 /// Sauvegarde JSON de toutes les données, au format du brief.
 /// À l'import, accepte aussi le format de la maquette HTML (plan en { d0: [{ s, r, x }] }).
 nonisolated struct Backup: Codable {
-    struct Targets: Codable { var kcal, p, c, f: Double }
+    struct Targets: Codable {
+        var kcal, p, c, f: Double
+        static let defaults = Targets(kcal: Macros.defaultTargets.kcal, p: Macros.defaultTargets.p,
+                                      c: Macros.defaultTargets.c, f: Macros.defaultTargets.f)
+    }
     struct Ing: Codable {
         var id: String
         var name: String
@@ -72,7 +76,7 @@ nonisolated struct Backup: Codable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         v = try c.decodeIfPresent(Int.self, forKey: .v) ?? 1
-        targets = try c.decodeIfPresent(Targets.self, forKey: .targets) ?? Targets(kcal: 2600, p: 160, c: 310, f: 80)
+        targets = try c.decodeIfPresent(Targets.self, forKey: .targets) ?? .defaults
         ingredients = try c.decodeIfPresent([Ing].self, forKey: .ingredients) ?? []
         recipes = try c.decodeIfPresent([Rec].self, forKey: .recipes) ?? []
         shopDays = try c.decodeIfPresent([Int].self, forKey: .shopDays) ?? Array(0..<7)
@@ -181,7 +185,7 @@ nonisolated struct Backup: Codable {
         }
 
         let s = PlanActions.settings(in: context)
-        s.targets = Macros(kcal: targets.kcal > 0 ? targets.kcal : 2600, p: targets.p, c: targets.c, f: targets.f)
+        s.targets = Macros(kcal: targets.kcal > 0 ? targets.kcal : Macros.defaultTargets.kcal, p: targets.p, c: targets.c, f: targets.f)
         s.syncKcalWithMacros()
         s.shopDays = shopDays.filter { (0..<7).contains($0) }
         s.checked = checked.filter(\.value).map(\.key)

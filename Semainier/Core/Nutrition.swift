@@ -42,6 +42,8 @@ nonisolated struct Macros: Equatable {
     var kcal = 0.0, p = 0.0, c = 0.0, f = 0.0
 
     static let zero = Macros()
+    /// Objectifs d'un premier lancement, et d'une sauvegarde qui n'en contient pas.
+    static let defaultTargets = Macros(kcal: 2600, p: 160, c: 310, f: 80)
 
     static func + (a: Macros, b: Macros) -> Macros {
         Macros(kcal: a.kcal + b.kcal, p: a.p + b.p, c: a.c + b.c, f: a.f + b.f)
