@@ -40,5 +40,5 @@ Semainier: SwiftUI app for iOS 26 (Liquid Glass) with SwiftData.
 
 ## Workflow
 
-- After a UI change: run the tests (see above for which ones), check simulator screenshots in light and dark mode, then install on the iPhone. The `/verifier` skill does all of this. When the user says to skip the tests, just reinstall.
+- After a UI change: run the tests (see above for which ones), check simulator screenshots in light mode (the user does not use dark mode), then install on the iPhone. The `/verifier` skill does all of this. When the user says to skip the tests, just reinstall.
 - Commit messages: short, in English.
