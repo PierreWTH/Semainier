@@ -64,7 +64,7 @@ et `scripts/shots.sh`.
 ```sh
 # Tests unitaires (Swift Testing, ~40 s)
 xcodebuild -project Semainier.xcodeproj -scheme Semainier \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test -only-testing:SemainierTests
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' test -only-testing:SemainierTests
 
 # Tests d'interface (XCTest, ~2 min) : même commande avec
 #   -only-testing:SemainierUITests

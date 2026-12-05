@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Captures du simulateur par onglet : scripts/shots.sh <dossier> [onglets…]
 set -e
-SIM=${SIM:-"iPhone 17 Pro"}
+SIM=${SIM:-"iPhone 18 Pro"}
 OUT=$1; shift
 xcodebuild -project Semainier.xcodeproj -scheme Semainier -destination "platform=iOS Simulator,name=$SIM" -derivedDataPath build build -quiet 2>&1 | grep -E "error:" && exit 1
 xcrun simctl boot "$SIM" 2>/dev/null || true

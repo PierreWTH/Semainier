@@ -8,7 +8,7 @@ Semainier: SwiftUI app for iOS 26 (Liquid Glass) with SwiftData.
 
 ## Commands
 
-- Unit tests (Swift Testing, ~40 s with the build): `xcodebuild -project Semainier.xcodeproj -scheme Semainier -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test -only-testing:SemainierTests`
+- Unit tests (Swift Testing, ~40 s with the build): `xcodebuild -project Semainier.xcodeproj -scheme Semainier -destination 'platform=iOS Simulator,name=iPhone 18 Pro' test -only-testing:SemainierTests`
 - UI tests (XCTest, ~1 min): same command with `-only-testing:SemainierUITests`. Run them only when gestures or the UI tests' identifiers/labels may be affected; for model or calculation changes, the unit tests are enough.
 - Simulator screenshots: `scripts/shots.sh <dir> planning:semaine planning:jour courses recettes ingredients` (`recettes` / `ingredients` open the Cuisine tab on that side). It writes the `tab` and `planning.mode` prefs directly, because the value the app has saved wins over the launch argument.
 - Install on the iPhone: `scripts/install-iphone.sh`. Signing uses a free account and expires after 7 days. Ignore the "No provider was found" warning from devicectl.
