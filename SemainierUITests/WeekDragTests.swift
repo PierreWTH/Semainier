@@ -43,17 +43,14 @@ final class WeekDragTests: XCTestCase {
         XCTAssertFalse(app.buttons["entry-Skyr test"].waitForExistence(timeout: 2))
     }
 
-    func testPullingPastFirstDayShowsPreviousWeek() {
+    func testPreviousWeekButtonShowsPreviousWeek() {
         let todayCell = app.otherElements["cell-0-2"]
         XCTAssertTrue(todayCell.buttons["entry-Skyr test"].waitForExistence(timeout: 5))
 
-        // On tire la grille vers la droite au-delà du premier jour, dans le rebond, puis on lâche.
-        let start = app.otherElements["cell-0-0"].coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
-        let end = start.withOffset(CGVector(dx: 330, dy: 0))
-        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
-
-        // La grille passe à la semaine précédente, calée sur son dernier jour (colonne 6).
-        XCTAssertTrue(app.otherElements["cell-6-0"].waitForExistence(timeout: 3))
+        // La semaine précédente s'ouvre sur son premier jour : le plat d'aujourd'hui n'y est plus.
+        app.buttons["previousWeek"].tap()
+        XCTAssertTrue(app.otherElements["cell-0-0"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["entry-Skyr test"].waitForExistence(timeout: 2))
 
         // Le bouton du jour (« Ven 23 ») ramène sur la semaine d'aujourd'hui : aujourd'hui redevient la première colonne.
         let todayButton = app.buttons["today"]

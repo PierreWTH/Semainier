@@ -47,7 +47,7 @@ struct PlanningView: View {
     /// Vue Jour : semaine affichée dans le bandeau des jours (il défile sans changer de jour).
     @State private var stripWeek: DayKey?
 
-    /// Semaine voisine, après un tirer au bord de la grille.
+    /// Semaine voisine (boutons ‹ › de la barre).
     private func shiftWeek(forward: Bool) {
         let start = Days.adding(forward ? 7 : -7, to: weekStart)
         weekAnchor = start == homeStart ? nil : start
@@ -129,7 +129,7 @@ struct PlanningView: View {
                                 WeekView(index: index, days: weekDays, selected: day,
                                          openDay: { d in day = d; withAnimation(.modeSwitch) { mode = .day } },
                                          add: { adding = SlotRef(date: $0, meal: $1) },
-                                         shift: shiftWeek(forward:), recenter: recenter,
+                                         recenter: recenter,
                                          todayVisible: { on in if todayOnScreen != on { todayOnScreen = on } })
                                     // Recréée quand le réglage change, pour se recaler sur le jour choisi.
                                     .id(settings.weekFromMonday)
@@ -184,6 +184,16 @@ struct PlanningView: View {
                         .lineLimit(1)
                         // Même hauteur que le grand titre système des onglets Courses et Cuisine.
                         .padding(.top, 12)
+                    }
+                }
+                // Semaine voisine. Dans la barre plutôt qu'à côté des dates : le contenu du grand titre n'est pas
+                // exposé à l'accessibilité (VoiceOver ne l'atteindrait pas).
+                if !isEmpty && mode != .day {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button("Semaine précédente", systemImage: "chevron.left") { shiftWeek(forward: false) }
+                            .accessibilityIdentifier("previousWeek")
+                        Button("Semaine suivante", systemImage: "chevron.right") { shiftWeek(forward: true) }
+                            .accessibilityIdentifier("nextWeek")
                     }
                 }
                 if !isEmpty && awayFromToday {

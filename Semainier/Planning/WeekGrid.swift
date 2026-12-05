@@ -3,13 +3,12 @@ import UIKit
 
 /// Grille Semaine en `UICollectionView` : défilement dans les deux sens, en-tête des jours figé en haut
 /// par la mise en page elle-même (comme un tableur ou un agenda).
-/// Une seule semaine à la fois : au bord, le rebond élastique d'iOS ; tirer au-delà d'un seuil puis lâcher
-/// passe à la semaine voisine (comme « tirer pour actualiser »), avec une transition de page.
+/// Une seule semaine à la fois : passer à la voisine (boutons ‹ › du titre) la fait arriver par une transition de page.
 /// Le contenu (en-têtes, bandes de repas, cases) reste en SwiftUI, affiché dans les cellules.
 struct WeekGrid: UIViewRepresentable {
     var days: [DayKey]
     var selected: DayKey
-    /// Largeur visible de la grille (pour mesurer la ligne de moyenne et le texte d'aide).
+    /// Largeur visible de la grille.
     var width: CGFloat
     var colWidth: CGFloat
     var headerHeight: CGFloat
@@ -24,9 +23,6 @@ struct WeekGrid: UIViewRepresentable {
     var band: (DayKey, Meal) -> AnyView
     /// `measuring` : version à sa hauteur idéale (pour calculer la hauteur de la ligne), sans étirement.
     var cell: (_ day: DayKey, _ meal: Meal, _ measuring: Bool) -> AnyView
-    var footer: AnyView
-    /// Passer à la semaine voisine : `true` la suivante, `false` la précédente.
-    var shift: (_ forward: Bool) -> Void
     /// Jours visibles (au moins à moitié), à chaque changement.
     var visible: (ClosedRange<DayKey>) -> Void
     /// Un plat de la grille est en cours de glisser.
@@ -35,10 +31,6 @@ struct WeekGrid: UIViewRepresentable {
     var hover: (SlotRef?) -> Void
     /// Dépôt sur une case.
     var drop: (_ day: DayKey, _ meal: Meal) -> Void
-    /// Tirer au-delà du bord vers la semaine voisine (nil hors de ce geste).
-    var pull: (WeekPull?) -> Void = { _ in }
-    /// Avancée du tirer, image par image : lue par la seule pastille, pour ne pas recalculer la vue Semaine.
-    var meter = PullMeter()
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -52,7 +44,7 @@ struct WeekGrid: UIViewRepresentable {
         // Un geste défile dans un seul sens (celui où le doigt part), jamais en diagonale.
         cv.isDirectionalLockEnabled = true
         cv.register(UICollectionViewCell.self, forCellWithReuseIdentifier: Kind.cell)
-        for kind in [Kind.header, Kind.band, Kind.footer] {
+        for kind in [Kind.header, Kind.band] {
             cv.register(UICollectionViewCell.self, forSupplementaryViewOfKind: kind, withReuseIdentifier: kind)
         }
         cv.dataSource = context.coordinator
@@ -69,17 +61,12 @@ struct WeekGrid: UIViewRepresentable {
     }
 
     enum Kind {
-        static let cell = "cell", header = "header", band = "band", footer = "footer"
+        static let cell = "cell", header = "header", band = "band"
         static let separator = "separator"
     }
 
     /// Lignes de la grille : une par repas (item = jour × `rows` + repas).
     static let rows = Meal.allCases.count
-
-    /// Dépassement du bord (dans le rebond, qui résiste de plus en plus) au-delà duquel le lâcher change de semaine :
-    /// environ 150 pt de doigt. Un défilement lancé finit dans le rebond sans jamais compter : seul le doigt
-    /// posé tire.
-    static let pullThreshold: CGFloat = 70
 
     // MARK: - Coordinateur : données, mesures, bords
 
@@ -90,17 +77,9 @@ struct WeekGrid: UIViewRepresentable {
         /// l'empreinte de son contenu au moment de la mesure. Partagée entre les grilles successives : revenir sur la
         /// vue Semaine ne remesure que les cases changées.
         private static var heights: [CGFloat: [SlotRef: (key: Int, height: CGFloat)]] = [:]
-        /// Largeur et taille de texte (via la hauteur d'en-tête) de la dernière mesure du texte d'aide.
-        private var footerFor: [CGFloat] = []
         private var lastVisible: ClosedRange<DayKey>?
         /// Case survolée signalée en dernier, pour ne prévenir SwiftUI qu'aux changements.
         private var hovered: SlotRef?
-        /// Dernier état du tirer signalé, pour ne prévenir SwiftUI qu'aux changements.
-        private var pulled: WeekPull?
-        /// Semaine voisine demandée au lâcher : la nouvelle arrive par une transition de page dans ce sens.
-        private var shifting: Bool?
-        /// Page en train de tourner : la pastille reste pleine jusqu'au bout, les défilements sont ignorés.
-        private var turning = false
 
         private var layout: WeekGridLayout? { collectionView?.collectionViewLayout as? WeekGridLayout }
 
@@ -120,18 +99,15 @@ struct WeekGrid: UIViewRepresentable {
                 // Mesurer une case coûte cher (une vue SwiftUI complète) : seules les cases changées le sont,
                 // sinon chaque ajout remesurait toute la fenêtre de jours (près de 2 s sur un planning chargé).
                 layout.rowHeights = Meal.allCases.map { r in new.days.map { height(new, $0, r) }.max() ?? 0 }
-                if footerFor != [new.width, new.headerHeight] {
-                    layout.footerHeight = fittingHeight(new.footer, width: max(new.width, 300))
-                    footerFor = [new.width, new.headerHeight]
-                }
             }
 
             if daysChanged { purgeHeights(around: new.days) }
 
             if daysChanged {
-                // Changement de semaine par le tirer : la nouvelle glisse en place, depuis le côté tiré.
-                let shift = shifting
-                shifting = nil
+                // Semaine voisine (boutons ‹ ›) : la nouvelle glisse en place depuis ce côté et s'ouvre sur son premier
+                // jour. Le retour à aujourd'hui (`recenter`) se cale, lui, sur le jour choisi.
+                let shift: Bool? = if let o = old?.days.first, let n = new.days.first, old?.recenter == new.recenter,
+                                      abs(Days.distance(from: o, to: n)) == 7 { n > o } else { nil }
                 if let forward = shift {
                     let t = CATransition()
                     t.type = .push
@@ -148,16 +124,14 @@ struct WeekGrid: UIViewRepresentable {
                     cv.pendingDay = new.days.firstIndex(of: new.selected) ?? 0
                     return
                 }
-                // Arrête le rebond en cours, puis cale la nouvelle semaine : sur son premier jour en avançant,
-                // son dernier en reculant, sinon sur le jour choisi.
+                // Arrête un défilement en cours, puis cale la nouvelle semaine.
                 cv.setContentOffset(cv.contentOffset, animated: false)
-                let x: CGFloat
-                if let forward = shift {
-                    x = forward ? 0 : maxOffsetX(cv)
-                } else {
-                    x = min(layout.offset(showing: new.days.firstIndex(of: new.selected) ?? 0), maxOffsetX(cv))
-                }
+                let x = shift != nil ? 0
+                    : min(layout.offset(showing: new.days.firstIndex(of: new.selected) ?? 0), maxOffsetX(cv))
                 cv.contentOffset = CGPoint(x: x - cv.adjustedContentInset.left, y: cv.contentOffset.y)
+                // Décalage parfois inchangé (semaine voisine, déjà calée à gauche) : aucun défilement ne signalerait
+                // les nouveaux jours visibles.
+                reportVisible(cv, x: x)
             } else if let old, old.colWidth != new.colWidth {
                 // Colonnes élargies ou rétrécies (taille de texte) : la grille se recale sur le jour choisi.
                 UIView.performWithoutAnimation {
@@ -250,7 +224,7 @@ struct WeekGrid: UIViewRepresentable {
             for ip in cv.indexPathsForVisibleItems {
                 if let c = cv.cellForItem(at: ip) { configure(c, item: ip.item) }
             }
-            for kind in [Kind.header, Kind.band, Kind.footer] {
+            for kind in [Kind.header, Kind.band] {
                 for ip in cv.indexPathsForVisibleSupplementaryElements(ofKind: kind) {
                     if let v = cv.supplementaryView(forElementKind: kind, at: ip) as? UICollectionViewCell {
                         configure(v, kind: kind, item: ip.item)
@@ -273,7 +247,6 @@ struct WeekGrid: UIViewRepresentable {
             case Kind.header where item < g.days.count: content = g.header(g.days[item])
             case Kind.band where item / WeekGrid.rows < g.days.count:
                 content = g.band(g.days[item / WeekGrid.rows], Meal(slot: item % WeekGrid.rows))
-            case Kind.footer: content = g.footer
             default: content = AnyView(EmptyView())
             }
             v.contentConfiguration = UIHostingConfiguration { content }.margins(.all, 0)
@@ -330,51 +303,13 @@ struct WeekGrid: UIViewRepresentable {
             if let ref { parent?.drop(ref.date, ref.meal) }
         }
 
-        // MARK: Changer de semaine en tirant
+        // MARK: Défilement
 
         func scrollViewDidScroll(_ sv: UIScrollView) {
             // Pas de rebond en haut (UIKit ne le règle que pour les deux bords à la fois).
             let top = -sv.adjustedContentInset.top
             if sv.contentOffset.y < top { sv.contentOffset.y = top }
-            let x = sv.contentOffset.x + sv.adjustedContentInset.left
-            reportVisible(sv, x: x)
-            guard !turning, let cv = sv as? UICollectionView, let g = parent else { return }
-            let beyond = x - maxOffsetX(cv), before = -x
-            let over = max(beyond, before)
-            // Seul le doigt posé fait apparaître la pastille : un défilement lancé qui rebondit au bord ne tire pas.
-            // Une fois là, elle suit le rebond qui la vide, jusqu'au retour au bord.
-            let appear: CGFloat = 8
-            guard over > appear, sv.isTracking || pulled != nil else { return setPull(nil) }
-            // Compté depuis l'apparition de la pastille : elle arrive toute blanche.
-            g.meter.progress = min(1, (over - appear) / (WeekGrid.pullThreshold - appear))
-            setPull(WeekPull(forward: beyond > before, armed: sv.isTracking && over > WeekGrid.pullThreshold))
-        }
-
-        /// Lâcher au-delà du seuil, doigt presque arrêté : la semaine voisine est demandée, et arrive par une
-        /// transition de page. Un swipe lâché en pleine course (plus de 1 000 pt/s) n'est pas un tirer : le rebond
-        /// d'iOS ramène la grille au bord, comme sous le seuil.
-        func scrollViewWillEndDragging(_ sv: UIScrollView, withVelocity velocity: CGPoint,
-                                       targetContentOffset target: UnsafeMutablePointer<CGPoint>) {
-            guard let p = pulled, p.armed, abs(velocity.x) < 1, let g = parent else {
-                if let p = pulled { setPull(WeekPull(forward: p.forward, armed: false)) }
-                return
-            }
-            shifting = p.forward
-            turning = true
-            g.meter.progress = 1
-            target.pointee = sv.contentOffset
-            g.shift(p.forward)
-            // Pastille pleine le temps que la page tourne, puis elle s'efface.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-                self?.turning = false
-                self?.setPull(nil)
-            }
-        }
-
-        private func setPull(_ p: WeekPull?) {
-            guard p != pulled else { return }
-            pulled = p
-            parent?.pull(p)
+            reportVisible(sv, x: sv.contentOffset.x + sv.adjustedContentInset.left)
         }
     }
 }
@@ -404,7 +339,6 @@ final class WeekGridLayout: UICollectionViewLayout {
     var headerHeight: CGFloat = 38
     var bandHeight: CGFloat = 24
     var rowHeights = [CGFloat](repeating: 0, count: WeekGrid.rows)
-    var footerHeight: CGFloat = 0
     /// Largeur d'une colonne avec son filet.
     var colStep: CGFloat { colWidth + 1 }
     /// Bord gauche de la colonne du jour `day` (index dans la grille).
@@ -428,7 +362,7 @@ final class WeekGridLayout: UICollectionViewLayout {
     private var width: CGFloat { dayCount > 0 ? x(ofDay: dayCount - 1) + colWidth : 0 }
 
     /// Faux après une simple invalidation de défilement : cases, bandes et filets ne bougent pas, inutile de les
-    /// recalculer à chaque image (seuls l'en-tête figé et le texte d'aide se recalent, voir `invalidationContext`).
+    /// recalculer à chaque image (seul l'en-tête figé se recale, voir `invalidationContext`).
     private var needsRebuild = true
 
     override func invalidateLayout(with context: UICollectionViewLayoutInvalidationContext) {
@@ -472,7 +406,7 @@ final class WeekGridLayout: UICollectionViewLayout {
     }
 
     override var collectionViewContentSize: CGSize {
-        CGSize(width: width, height: gridBottom + footerHeight)
+        CGSize(width: width, height: gridBottom)
     }
 
     /// En-tête du jour `day`, figé en haut de la zone visible.
@@ -482,22 +416,6 @@ final class WeekGridLayout: UICollectionViewLayout {
         let top = (collectionView.map { $0.contentOffset.y + $0.adjustedContentInset.top }) ?? 0
         a.frame = CGRect(x: x(ofDay: day), y: max(0, top), width: colWidth, height: headerHeight)
         a.zIndex = 10
-        return a
-    }
-
-    /// Texte d'aide sous la grille, calé sur le bord gauche visible.
-    private func footerAttributes() -> UICollectionViewLayoutAttributes {
-        fullWidth(WeekGrid.Kind.footer, y: gridBottom, height: footerHeight)
-    }
-
-
-    /// Élément de la largeur visible, qui suit le défilement horizontal pour rester en place à l'écran.
-    private func fullWidth(_ kind: String, y: CGFloat, height: CGFloat) -> UICollectionViewLayoutAttributes {
-        let a = UICollectionViewLayoutAttributes(forSupplementaryViewOfKind: kind, with: IndexPath(item: 0, section: 0))
-        let cv = collectionView
-        let left = (cv.map { $0.contentOffset.x + $0.adjustedContentInset.left }) ?? 0
-        let w = cv?.bounds.width ?? width
-        a.frame = CGRect(x: max(0, min(left, width - w)), y: y, width: w, height: height)
         return a
     }
 
@@ -511,7 +429,6 @@ final class WeekGridLayout: UICollectionViewLayout {
     override func layoutAttributesForElements(in rect: CGRect) -> [UICollectionViewLayoutAttributes]? {
         var all = (cells + bands + separators).filter { $0.frame.intersects(rect) }
         all += (0..<dayCount).map(headerAttributes).filter { $0.frame.intersects(rect) }
-        if footerHeight > 0 { all.append(footerAttributes()) }
         return all
     }
 
@@ -522,7 +439,6 @@ final class WeekGridLayout: UICollectionViewLayout {
     override func layoutAttributesForSupplementaryView(ofKind kind: String, at ip: IndexPath) -> UICollectionViewLayoutAttributes? {
         switch kind {
         case WeekGrid.Kind.header: ip.item < dayCount ? headerAttributes(ip.item) : nil
-        case WeekGrid.Kind.footer: footerAttributes()
         default: bands.first { $0.indexPath == ip }
         }
     }
@@ -531,17 +447,14 @@ final class WeekGridLayout: UICollectionViewLayout {
         separators.first { $0.indexPath == ip }
     }
 
-    /// À chaque défilement, l'en-tête et le texte d'aide se recalent.
+    /// À chaque défilement, l'en-tête se recale.
     override func shouldInvalidateLayout(forBoundsChange newBounds: CGRect) -> Bool { true }
 
-    /// Défilement : seuls l'en-tête des jours et le texte d'aide sont invalidés.
+    /// Défilement : seul l'en-tête des jours est invalidé.
     override func invalidationContext(forBoundsChange newBounds: CGRect) -> UICollectionViewLayoutInvalidationContext {
         let c = ScrollContext()
         c.invalidateSupplementaryElements(ofKind: WeekGrid.Kind.header,
                                           at: (0..<dayCount).map { IndexPath(item: $0, section: 0) })
-        if footerHeight > 0 {
-            c.invalidateSupplementaryElements(ofKind: WeekGrid.Kind.footer, at: [IndexPath(item: 0, section: 0)])
-        }
         return c
     }
 
@@ -559,13 +472,3 @@ final class SeparatorView: UICollectionReusableView {
     required init?(coder: NSCoder) { fatalError() }
 }
 
-/// Avancée du tirer vers le seuil (0 à 1).
-@Observable final class PullMeter {
-    var progress: CGFloat = 0
-}
-
-/// Tirer en cours vers la semaine voisine : dans quel sens, et si le lâcher y mènera.
-struct WeekPull: Equatable {
-    var forward: Bool
-    var armed: Bool
-}

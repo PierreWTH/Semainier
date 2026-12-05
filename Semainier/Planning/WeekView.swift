@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Agenda : jours en colonnes, repas en lignes, dans une grille UIKit (`WeekGrid`) qui défile dans les deux sens et
-/// garde l'en-tête des jours (total et jauge) figé en haut. Une semaine à la fois ; tirer au bord passe à la voisine.
+/// garde l'en-tête des jours (total et jauge) figé en haut. Une semaine à la fois.
 struct WeekView: View {
     var index: PlanIndex
     /// Jours affichés, dans l'ordre.
@@ -11,8 +11,6 @@ struct WeekView: View {
     var selected: DayKey
     var openDay: (DayKey) -> Void
     var add: (DayKey, Meal) -> Void
-    /// Passer à la semaine voisine : `true` la suivante, `false` la précédente.
-    var shift: (_ forward: Bool) -> Void
     /// Change quand la grille doit revenir sur `selected` (bouton du jour).
     var recenter: Int
     /// Aujourd'hui est-il à l'écran dans la grille ?
@@ -24,9 +22,6 @@ struct WeekView: View {
     /// Case survolée pendant un glisser-déposer.
     @State private var dropTarget: SlotRef?
     @State private var dropCount = 0
-    /// Tirer en cours vers la semaine voisine (pastille au bord de l'écran).
-    @State private var pull: WeekPull?
-    @State private var meter = PullMeter()
     /// Plat en cours de glisser, retenu dès le départ du geste.
     @State private var drag = DragSource()
     /// Cases dont les ingrédients seuls regroupés sont dépliés.
@@ -52,13 +47,12 @@ struct WeekView: View {
 
     init(index: PlanIndex, days: [DayKey], selected: DayKey,
          openDay: @escaping (DayKey) -> Void, add: @escaping (DayKey, Meal) -> Void,
-         shift: @escaping (Bool) -> Void, recenter: Int = 0, todayVisible: @escaping (Bool) -> Void = { _ in }) {
+         recenter: Int = 0, todayVisible: @escaping (Bool) -> Void = { _ in }) {
         self.index = index
         self.days = days
         self.selected = selected
         self.openDay = openDay
         self.add = add
-        self.shift = shift
         self.recenter = recenter
         self.todayVisible = todayVisible
     }
@@ -77,25 +71,11 @@ struct WeekView: View {
                      header: { AnyView(header($0, target)) },
                      band: { AnyView(band($0, slot: $1)) },
                      cell: { AnyView(cell(day: $0, slot: $1, measuring: $2)) },
-                     footer: AnyView(footer),
-                     shift: shift,
                      visible: { [today] in todayVisible($0.contains(today)) },
                      canDrop: { drag.uid != nil },
                      hover: { ref in withAnimation(.snappy) { dropTarget = ref } },
-                     drop: dropped,
-                     pull: { p in withAnimation(.snappy) { pull = p } },
-                     meter: meter)
+                     drop: dropped)
                 .frame(maxHeight: .infinity)
-                // Une pastille par bord, chacune apparaît sur place : un seul emplacement dont l'alignement changeait
-                // dans l'animation la faisait traverser l'écran depuis l'autre bord.
-                .overlay(alignment: .leading) {
-                    if let pull, !pull.forward { pullBadge(pull).padding(.horizontal, Spacing.margin) }
-                }
-                .overlay(alignment: .trailing) {
-                    if let pull, pull.forward { pullBadge(pull).padding(.horizontal, Spacing.margin) }
-                }
-                // Une vibration au seuil : lâcher maintenant change de semaine.
-                .sensoryFeedback(trigger: pull?.armed == true) { _, armed in armed ? .impact(weight: .medium) : nil }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .sheet(item: $viewingRecipe) { RecipeEditor(recipe: $0.recipe) }
@@ -161,21 +141,6 @@ struct WeekView: View {
         h.combine(unfolded.contains(SlotRef(date: d, meal: s)))
         h.combine(typeSize)
         return h.finalize()
-    }
-
-    /// « 2 – 8 nov. » au bord de l'écran pendant le tirer.
-    private func pullBadge(_ p: WeekPull) -> some View {
-        let first = Days.adding(p.forward ? 7 : -7, to: days.first ?? Days.today)
-        return PullBadge(text: Days.shortRangeText(first, Days.adding(6, to: first)), pull: p, meter: meter)
-            .transition(.opacity.combined(with: .scale(scale: 0.9)))
-            .accessibilityHidden(true)
-    }
-
-    private var footer: some View {
-        Text("Toucher un jour ou un plat pour ouvrir le détail. Tirer au-delà du bord de la grille pour passer à la semaine voisine.")
-            .font(.footnote).foregroundStyle(Color.textSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 16).padding(.bottom, 24)
     }
 
     private func totals(of d: DayKey) -> Macros { index.totals(on: d) }
@@ -518,38 +483,4 @@ private struct GridSizes: DynamicProperty {
 /// livre le contenu glissé. Une simple référence, pas un état observé : la retenir ne redessine rien.
 final class DragSource {
     var uid: String?
-}
-
-/// Pastille du tirer : le bleu la remplit depuis le côté tiré à mesure qu'on approche du seuil ; pleine (et un peu
-/// plus grande) au seuil. Seule à lire l'avancée, elle est la seule redessinée à chaque image.
-private struct PullBadge: View {
-    var text: String
-    var pull: WeekPull
-    var meter: PullMeter
-
-    var body: some View {
-        let anchor: UnitPoint = pull.forward ? .trailing : .leading
-        label(Color.textSecondary)
-            .background(Color.surface)
-            // Partie remplie : texte blanc sur bleu, découpée à l'avancée du tirer.
-            .overlay {
-                label(Color.onAccent)
-                    .background(Color.accentColor)
-                    .mask { Rectangle().scaleEffect(x: meter.progress, anchor: anchor) }
-            }
-            .clipShape(.capsule)
-            .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
-            .scaleEffect(pull.armed ? 1.05 : 1)
-    }
-
-    private func label(_ color: Color) -> some View {
-        HStack(spacing: 6) {
-            if !pull.forward { Image(systemName: "chevron.left") }
-            Text(text)
-            if pull.forward { Image(systemName: "chevron.right") }
-        }
-        .font(.subheadline.weight(.semibold)).monospacedDigit()
-        .foregroundStyle(color)
-        .padding(.horizontal, 14).padding(.vertical, 10)
-    }
 }
