@@ -73,6 +73,23 @@ enum PlanActions {
         context.delete(ing)
     }
 
+    /// L'ingrédient passe de g/ml à la pièce, ou l'inverse : les quantités des recettes, du planning et
+    /// des plats ajustés sont converties avec le poids d'une pièce (100 g d'un œuf de 50 g → 2 pièces).
+    static func convertQuantities(of ing: Ingredient, from old: Unit, pieceWeight w: Double) {
+        guard (old == .pc) != (ing.unit == .pc), w > 0 else { return }
+        let factor = ing.unit == .pc ? 1 / w : w
+        func convert(_ q: Double) -> Double { (q * factor * 100).rounded() / 100 }
+        let items = ing.usages ?? []
+        items.forEach { $0.qty = convert($0.qty) }
+        (ing.planEntries ?? []).forEach { $0.qty = convert($0.qty) }
+        var seen = Set<PersistentIdentifier>()
+        for recipe in items.compactMap(\.recipe) where seen.insert(recipe.persistentModelID).inserted {
+            for e in recipe.entries ?? [] {
+                if let q = e.overrides[ing.uid] { e.overrides[ing.uid] = convert(q) }
+            }
+        }
+    }
+
     static func ingredient(barcode: String, in context: ModelContext) -> Ingredient? {
         let d = FetchDescriptor<Ingredient>(predicate: #Predicate { $0.barcode == barcode })
         return context.fetchOrLog(d).first

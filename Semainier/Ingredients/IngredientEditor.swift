@@ -164,7 +164,7 @@ struct IngredientEditor: View {
                                 Text(u.per.capitalizedFirst).tag(u)
                             }
                         }
-                        if d.unit == .pc {
+                        if d.unit == .pc || convertsQuantities {
                             NumberField(label: "Poids d'une pièce",
                                         text: Binding(get: { d.pieceWeight }, set: { d.setPieceWeight($0) }),
                                         placeholder: "ex. 300")
@@ -180,6 +180,9 @@ struct IngredientEditor: View {
                         VStack(alignment: .leading, spacing: 6) {
                             if d.unit == .pc, let w = Fmt.parse(d.pieceWeight), w > 0 {
                                 Text("Valeurs pour 1 pièce de \(Fmt.n1(w)) g, calculées à partir des valeurs pour 100 g.")
+                            }
+                            if convertsQuantities {
+                                Text("Les quantités des recettes et du planning qui l'utilisent seront converties avec le poids d'une pièce.")
                             }
                             if let note = d.kcalNote { Text(note).foregroundStyle(Color.warning) }
                             Text(hint).foregroundStyle(kcalLooksOff ? Color.warning : Color.textSecondary)
@@ -328,9 +331,21 @@ struct IngredientEditor: View {
         return "Il sera \(IngredientRows.usageText(ing))."
     }
 
+    /// Ingrédient déjà utilisé qui passe de g/ml à la pièce, ou l'inverse : ses quantités devront être converties.
+    private var convertsQuantities: Bool {
+        guard let ing = target.ingredient, (ing.unit == .pc) != (d.unit == .pc) else { return false }
+        return ing.recipeCount > 0 || ing.planCount > 0
+    }
+
     private func save() {
         let name = d.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { error = "Donner un nom à l'ingrédient."; nameFocused = true; return }
+        let weight = Fmt.parse(d.pieceWeight) ?? 0
+        guard !convertsQuantities || weight > 0 else {
+            error = "Indiquer le poids d'une pièce : il sert à convertir les quantités des plats qui utilisent cet ingrédient."
+            return
+        }
+        let oldUnit = target.ingredient?.unit
         let m = d.macros
         let ing: Ingredient
         if let existing = target.ingredient {
@@ -348,7 +363,8 @@ struct IngredientEditor: View {
                              aisle: d.aisle, barcode: d.barcode)
             context.insert(ing)
         }
-        ing.pieceWeight = Fmt.parse(d.pieceWeight) ?? 0
+        ing.pieceWeight = weight
+        if let oldUnit { PlanActions.convertQuantities(of: ing, from: oldUnit, pieceWeight: weight) }
         toast.show(target.ingredient == nil ? "Ingrédient ajouté" : "Ingrédient mis à jour")
         dismiss()
         onSaved?(ing)
