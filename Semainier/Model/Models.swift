@@ -266,6 +266,16 @@ final class PlanEntry {
     }
 
     /// Duplique l'entrée sur un autre jour (et éventuellement un autre repas).
+    /// Même plat, quelle que soit la portion : même recette, même ingrédient seul, ou repas libre du même nom.
+    func isSameDish(as other: PlanEntry) -> Bool {
+        switch (kind, other.kind) {
+        case (.recipe(let a), .recipe(let b)): a.persistentModelID == b.persistentModelID
+        case (.ingredient(let a, _), .ingredient(let b, _)): a.persistentModelID == b.persistentModelID
+        case (.freeMeal(let a), .freeMeal(let b)): a.name == b.name
+        default: false
+        }
+    }
+
     func copy(to date: DayKey, meal: Meal? = nil, order: Int? = nil) -> PlanEntry? {
         let slot = meal?.rawValue ?? self.slot, order = order ?? self.order
         switch kind {
@@ -338,6 +348,18 @@ extension PlanEntry {
     /// Plats des 7 prochains jours (courses, « À préparer »), avec un jour de marge de chaque côté :
     /// la requête reste juste même si l'écran n'a pas été recréé depuis minuit. Les vues filtrent ensuite
     /// sur les jours choisis.
+    /// Plats de la journée type.
+    static var inTemplate: Predicate<PlanEntry> {
+        let t = Days.template
+        return #Predicate { $0.date == t }
+    }
+
+    /// Plats placés sur un vrai jour (hors journée type).
+    static var onRealDays: Predicate<PlanEntry> {
+        let t = Days.template
+        return #Predicate { $0.date != t }
+    }
+
     static var upcomingDays: Predicate<PlanEntry> {
         let start = Days.adding(-1, to: Days.today), end = Days.adding(8, to: Days.today)
         return #Predicate { $0.date >= start && $0.date < end }

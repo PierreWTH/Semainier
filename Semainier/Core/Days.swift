@@ -21,6 +21,10 @@ nonisolated enum Days {
 
     static var today: DayKey { key(.now) }
 
+    /// Date fictive des plats de la journée type : hors de toute plage de dates réelle (0 est réservé aux
+    /// anciennes données à migrer). Ne jamais la passer aux fonctions de calendrier.
+    static let template: DayKey = 1
+
     /// Midi du jour (évite les surprises de changement d'heure).
     static func date(_ key: DayKey) -> Date {
         calendar.date(from: DateComponents(year: key / 10000, month: key / 100 % 100, day: key % 100, hour: 12))!

@@ -104,4 +104,41 @@ struct DataChangeTests {
         #expect(restored.map(\.name) == ["Café", "Éponges"])
         #expect(restored[0].quantity == "2 paquets" && restored[0].aisle == .grocery)
     }
+
+    @Test func templateFillsDaysWithoutDuplicatesOrDeletions() throws {
+        let banana = Ingredient(name: "Banane", unit: .pc, kcal: 105, p: 1, c: 27, f: 0.4, aisle: .produce)
+        context.insert(banana)
+        let shaker = Recipe(name: "Shaker")
+        context.insert(shaker)
+        PlanActions.add(banana, qty: 1, date: Days.template, slot: .breakfast, in: context)
+        PlanActions.add(shaker, date: Days.template, slot: .breakfast, in: context)
+        // Mardi : la banane y est déjà (autre quantité), et un dîner est prévu.
+        PlanActions.add(banana, qty: 2, date: 20261208, slot: .breakfast, in: context)
+        PlanActions.add(shaker, date: 20261208, slot: .dinner, in: context)
+
+        let days = [20261205, 20261207, 20261208]   // samedi passé, lundi, mardi
+        #expect(PlanActions.applyTemplate(to: days, in: context, today: 20261206) == 3)
+        let all = try context.fetch(FetchDescriptor<PlanEntry>())
+        #expect(all.filter { $0.date == 20261205 }.isEmpty)
+        #expect(all.filter { $0.date == 20261207 }.map(\.title).sorted() == ["Banane", "Shaker"])
+        let tuesday = all.filter { $0.date == 20261208 }
+        #expect(tuesday.count == 3)
+        #expect(tuesday.first { $0.ingredient != nil }?.qty == 2)
+        #expect(tuesday.filter { $0.meal == .breakfast }.map(\.order).sorted() == [0, 1])
+        #expect(all.filter { $0.date == Days.template }.count == 2)
+
+        // Deuxième application : rien de plus.
+        #expect(PlanActions.applyTemplate(to: days, in: context, today: 20261206) == 0)
+    }
+
+    @Test func templateSurvivesBackup() throws {
+        let banana = Ingredient(name: "Banane", unit: .pc, kcal: 105, p: 1, c: 27, f: 0.4, aisle: .produce)
+        context.insert(banana)
+        PlanActions.add(banana, qty: 1, date: Days.template, slot: .breakfast, in: context)
+        try context.save()
+        let backup = try JSONDecoder().decode(Backup.self, from: JSONEncoder().encode(Backup.make(from: context)))
+        #expect(backup.plan.first?.date == Backup.templateDate)
+        try backup.restore(into: context)
+        #expect(try context.fetch(FetchDescriptor<PlanEntry>()).map(\.date) == [Days.template])
+    }
 }

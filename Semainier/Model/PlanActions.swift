@@ -90,6 +90,30 @@ enum PlanActions {
         }
     }
 
+    /// Copie la journée type sur `days` (les jours passés sont ignorés). N'efface rien, et ne rajoute pas un plat
+    /// déjà présent dans le même repas (même recette, même ingrédient seul ou repas libre du même nom) : appliquer
+    /// deux fois ne double rien. Renvoie le nombre de plats ajoutés.
+    @discardableResult
+    static func applyTemplate(to days: [DayKey], in context: ModelContext, today: DayKey = Days.today) -> Int {
+        let template = Days.template
+        let model = context.fetchOrLog(FetchDescriptor<PlanEntry>(predicate: #Predicate { $0.date == template }))
+            .filter(\.isValid).sorted { ($0.slot, $0.order) < ($1.slot, $1.order) }
+        let targets = days.filter { $0 >= today }
+        guard !model.isEmpty, !targets.isEmpty else { return 0 }
+        var added = 0
+        for d in targets {
+            var present = context.fetchOrLog(FetchDescriptor<PlanEntry>(predicate: #Predicate { $0.date == d }))
+            for t in model where !present.contains(where: { $0.slot == t.slot && $0.isSameDish(as: t) }) {
+                let order = (present.filter { $0.slot == t.slot }.map(\.order).max() ?? -1) + 1
+                guard let copy = t.copy(to: d, order: order) else { continue }
+                context.insert(copy)
+                present.append(copy)
+                added += 1
+            }
+        }
+        return added
+    }
+
     /// Efface les articles ajoutés à la main déjà cochés (les courses sont faites).
     static func removeCheckedExtras(_ extras: [ShoppingExtra], settings: AppSettings, in context: ModelContext) {
         let checked = Set(settings.checked)

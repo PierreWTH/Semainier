@@ -8,6 +8,8 @@ enum Prefs {
     static let kitchenMode = "cuisine.mode"
     /// Plats ou Ingrédients, dans la feuille « Ajouter ».
     static let addMode = "picker.mode"
+    /// Jours où s'applique la journée type, en chiffres (0 = lundi) : « 0123456 ».
+    static let templateDays = "template.days"
 }
 
 /// Onglets de l'appli.

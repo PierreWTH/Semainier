@@ -58,7 +58,7 @@ nonisolated struct Backup: Codable {
     /// `recipe` pour une recette, ou `ing` + `qty` pour un ingrédient seul.
     struct Entry: Codable {
         var id: String
-        /// Date du plat (« 2026-10-15 »).
+        /// Date du plat (« 2026-10-15 »), ou `Backup.templateDate` pour la journée type.
         var date: String?
         /// Anciennes sauvegardes (semaine type, 0 = lundi) : placées sur les 7 prochains jours.
         var day: Int?
@@ -82,6 +82,9 @@ nonisolated struct Backup: Codable {
         var aisle: String
         private enum CodingKeys: String, CodingKey { case id, name, quantity, aisle = "rayon" }
     }
+
+    /// Valeur de `Entry.date` des plats de la journée type.
+    static let templateDate = "journee-type"
 
     var v = 1
     var targets: Targets
@@ -167,6 +170,8 @@ nonisolated struct Backup: Codable {
         }
     }
 
+    private static func isoOrTemplate(_ d: DayKey) -> String { d == Days.template ? templateDate : Days.iso(d) }
+
     @MainActor static func make(from context: ModelContext) -> Backup {
         let s = PlanActions.settings(in: context)
         let ings = context.fetchOrLog(FetchDescriptor<Ingredient>())
@@ -185,12 +190,12 @@ nonisolated struct Backup: Codable {
             plan: entries.compactMap { e in
                 switch e.kind {
                 case .recipe(let r):
-                    Entry(id: e.uid, date: Days.iso(e.date), slot: e.slot, recipe: r.uid, x: e.x,
+                    Entry(id: e.uid, date: Self.isoOrTemplate(e.date), slot: e.slot, recipe: r.uid, x: e.x,
                           overrides: e.overrides.isEmpty ? nil : e.overrides)
                 case .ingredient(let i, let q):
-                    Entry(id: e.uid, date: Days.iso(e.date), slot: e.slot, ing: i.uid, qty: q, x: e.x)
+                    Entry(id: e.uid, date: Self.isoOrTemplate(e.date), slot: e.slot, ing: i.uid, qty: q, x: e.x)
                 case .freeMeal(let m):
-                    Entry(id: e.uid, date: Days.iso(e.date), slot: e.slot, x: 1, free: m.name,
+                    Entry(id: e.uid, date: Self.isoOrTemplate(e.date), slot: e.slot, x: 1, free: m.name,
                           kcal: m.kcal, p: m.p, c: m.c, f: m.f)
                 case .empty:
                     nil
@@ -253,7 +258,9 @@ nonisolated struct Backup: Codable {
         }
         for (n, e) in plan.enumerated() {
             let date: DayKey
-            if let iso = e.date, let k = Days.parseISO(iso) {
+            if e.date == Self.templateDate {
+                date = Days.template
+            } else if let iso = e.date, let k = Days.parseISO(iso) {
                 date = k
             } else if let d = e.day, (0..<7).contains(d) {
                 date = Days.next(weekday: d, from: today)

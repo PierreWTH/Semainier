@@ -17,7 +17,8 @@ struct PlanningView: View {
     // Une ligne au plus : seule leur existence compte (planning vide ou non).
     @Query(FetchDescriptor<Recipe>.any) private var anyRecipe: [Recipe]
     @Query(FetchDescriptor<Ingredient>.any) private var anyIngredient: [Ingredient]
-    @Query(FetchDescriptor<PlanEntry>.any) private var anyEntry: [PlanEntry]
+    @Query(FetchDescriptor<PlanEntry>.any(PlanEntry.onRealDays)) private var anyEntry: [PlanEntry]
+    @Query(FetchDescriptor<PlanEntry>.any(PlanEntry.inTemplate)) private var anyTemplateEntry: [PlanEntry]
     // État local (animable) ; recopié dans les préférences pour s'en souvenir au prochain lancement.
     // Une écriture directe dans @AppStorage n'est pas animée.
     @State private var mode = UserDefaults.standard.string(forKey: Prefs.planningMode).flatMap(PlanningMode.init) ?? .week
@@ -29,6 +30,7 @@ struct PlanningView: View {
     @State private var newRecipe = false
     @State private var copying = false
     @State private var confirmClear = false
+    @State private var editingTemplate = false
     /// Vue Jour : carte total hors de l'écran (la bulle du haut montre alors le total du jour).
     @State private var dayCardHidden = false
     /// Hauteur visible de la page : en vue Semaine, la grille (qui défile elle-même) remplit ce qui reste.
@@ -210,6 +212,13 @@ struct PlanningView: View {
             // l'objectif est dans la ligne de moyenne.
             .appChrome(dayTotals: mode == .day && !isEmpty && dayCardHidden
                        ? index.totals(on: day) : nil) {
+                if !isEmpty {
+                    Button("Journée type…", systemImage: "square.stack") { editingTemplate = true }
+                    Button("Appliquer la journée type", systemImage: "square.and.arrow.down.on.square") {
+                        applyTemplate()
+                    }
+                    .disabled(anyTemplateEntry.isEmpty)
+                }
                 if mode == .day && !isEmpty {
                     Button("Copier ce jour vers…", systemImage: "doc.on.doc") { copying = true }
                         .disabled(dayEmpty)
@@ -225,9 +234,16 @@ struct PlanningView: View {
                 }
             }
             .sheet(isPresented: $copying) { CopyDaySheet(source: day) }
+            .sheet(isPresented: $editingTemplate) { DayTemplateSheet(week: weekDays) }
             .sheet(item: $adding) { ref in RecipePickerSheet(ref: ref) }
             .sheet(isPresented: $newRecipe) { RecipeEditor(recipe: nil) }
         }
+    }
+
+    /// Remplit la semaine affichée avec la journée type, sur les jours cochés dans son éditeur.
+    private func applyTemplate() {
+        let added = withAnimation { DayTemplate.apply(to: weekDays, in: context) }
+        toast.show(DayTemplate.result(added))
     }
 
     /// « aujourd'hui · 15 octobre », « 15 octobre », ou « 26 octobre 2025 » hors de l'année en cours.

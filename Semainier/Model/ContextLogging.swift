@@ -3,8 +3,11 @@ import SwiftData
 
 extension FetchDescriptor {
     /// Un seul objet au plus : pour une `@Query` qui sert seulement à savoir s'il en existe, sans tout charger.
-    static var any: FetchDescriptor<T> {
-        var d = FetchDescriptor<T>()
+    static var any: FetchDescriptor<T> { any(nil) }
+
+    /// Un seul objet au plus parmi ceux qui vérifient `predicate`.
+    static func any(_ predicate: Predicate<T>?) -> FetchDescriptor<T> {
+        var d = FetchDescriptor<T>(predicate: predicate)
         d.fetchLimit = 1
         return d
     }

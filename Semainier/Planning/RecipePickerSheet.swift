@@ -84,7 +84,7 @@ struct RecipePickerSheet: View {
             // Recherche active : garde le titre et « Fermer » visibles.
             .searchPresentationToolbarBehavior(.avoidHidingContent)
             .navigationTitle("Ajouter")
-            .navigationSubtitle("\(Days.longLabel(ref.date)) · \(ref.meal.name)")
+            .navigationSubtitle("\(ref.date == Days.template ? "Journée type" : Days.longLabel(ref.date)) · \(ref.meal.name)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Fermer", role: .close) { dismiss() } }
