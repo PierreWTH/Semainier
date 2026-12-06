@@ -12,7 +12,15 @@ nonisolated enum SchemaV1: VersionedSchema {
     }
 }
 
+/// Version 2 : ajoute les articles saisis à la main dans la liste de courses (`ShoppingExtra`).
+/// Les autres modèles sont inchangés. C'est le schéma courant.
+nonisolated enum SchemaV2: VersionedSchema {
+    static let versionIdentifier = Schema.Version(2, 0, 0)
+
+    static var models: [any PersistentModel.Type] { SchemaV1.models + [ShoppingExtra.self] }
+}
+
 nonisolated enum AppMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self] }
-    static var stages: [MigrationStage] { [] }
+    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self] }
+    static var stages: [MigrationStage] { [.lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self)] }
 }

@@ -10,7 +10,7 @@ struct ShoppingPrepTests {
     let rice: Ingredient, chicken: Ingredient, skyr: Ingredient, egg: Ingredient
 
     init() throws {
-        let schema = Schema([Ingredient.self, Recipe.self, RecipeItem.self, PlanEntry.self, AppSettings.self])
+        let schema = Schema(versionedSchema: SchemaV2.self)
         let container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         context = ModelContext(container)
         rice = Ingredient(name: "Riz", unit: .g, kcal: 350, p: 8, c: 77, f: 1, aisle: .grocery)
@@ -45,7 +45,7 @@ struct ShoppingPrepTests {
         PlanActions.add(FreeMeal(name: "Pizza", kcal: 900), date: 20261026, slot: .dinner, in: context)
 
         let list = ShoppingList(entries: try entries(), days: [20261026, 20261027])
-        let qty = Dictionary(uniqueKeysWithValues: list.lines.map { ($0.ingredient.name, $0.qty) })
+        let qty = Dictionary(uniqueKeysWithValues: list.lines.map { ($0.name, $0.qty) })
         #expect(qty == ["Riz": 225, "Poulet": 375, "Skyr": 150])   // repas libre absent
     }
 
@@ -58,7 +58,7 @@ struct ShoppingPrepTests {
         let sections = list.byAisle(checkedKeys: [skyr.uid])
         // Ordre du magasin : crèmerie avant épicerie ; dans la crèmerie, le skyr coché passe après l'œuf.
         #expect(sections.map(\.aisle) == [.dairyEggs, .grocery])
-        #expect(sections[0].lines.map(\.ingredient.name) == ["Œuf", "Skyr"])
+        #expect(sections[0].lines.map(\.name) == ["Œuf", "Skyr"])
 
         let text = list.text(checkedKeys: [skyr.uid], days: "7 prochains jours")
         #expect(text == "Liste de courses (7 prochains jours)\n\nCrèmerie & œufs\n- Œuf : 2 pièces\n\nÉpicerie\n- Riz : 80 g")

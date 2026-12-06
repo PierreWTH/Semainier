@@ -90,6 +90,16 @@ enum PlanActions {
         }
     }
 
+    /// Efface les articles ajoutés à la main déjà cochés (les courses sont faites).
+    static func removeCheckedExtras(_ extras: [ShoppingExtra], settings: AppSettings, in context: ModelContext) {
+        let checked = Set(settings.checked)
+        let done = extras.filter { checked.contains($0.uid) }
+        guard !done.isEmpty else { return }
+        let uids = Set(done.map(\.uid))
+        done.forEach(context.delete)
+        settings.checked.removeAll { uids.contains($0) }
+    }
+
     static func ingredient(barcode: String, in context: ModelContext) -> Ingredient? {
         let d = FetchDescriptor<Ingredient>(predicate: #Predicate { $0.barcode == barcode })
         return context.fetchOrLog(d).first

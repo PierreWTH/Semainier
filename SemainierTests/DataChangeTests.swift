@@ -9,7 +9,7 @@ struct DataChangeTests {
     let context: ModelContext
 
     init() throws {
-        let schema = Schema([Ingredient.self, Recipe.self, RecipeItem.self, PlanEntry.self, AppSettings.self])
+        let schema = Schema(versionedSchema: SchemaV2.self)
         let container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         context = ModelContext(container)
     }
@@ -74,5 +74,34 @@ struct DataChangeTests {
         #expect(try context.fetch(FetchDescriptor<RecipeItem>()).count == 1)
         #expect(skipped.message == "1 ingrédient, 2 ingrédients de recettes et 2 plats du planning n'ont pas pu être importés : illisible ou lié à un élément absent du fichier. Le reste de la sauvegarde est en place.")
         #expect(Backup.Skipped().message == nil)
+    }
+
+    @Test func extrasJoinTheListAndLeaveOnceChecked() throws {
+        let coffee = ShoppingExtra(name: "Café", quantity: "2 paquets", aisle: .grocery)
+        let paper = ShoppingExtra(name: "Papier toilette", aisle: .other)
+        context.insert(coffee)
+        context.insert(paper)
+        let list = ShoppingList(entries: [], days: [], extras: [coffee, paper])
+        #expect(list.byAisle(checkedKeys: []).map(\.aisle) == [.grocery, .other])
+        #expect(list.text(checkedKeys: [], days: "7 prochains jours")
+                == "Liste de courses (7 prochains jours)\n\nÉpicerie\n- Café : 2 paquets\n\nAutre\n- Papier toilette")
+
+        let s = AppSettings()
+        s.checked = [coffee.uid, "lait"]
+        PlanActions.removeCheckedExtras([coffee, paper], settings: s, in: context)
+        try context.save()
+        #expect(try context.fetch(FetchDescriptor<ShoppingExtra>()).map(\.name) == ["Papier toilette"])
+        #expect(s.checked == ["lait"])
+    }
+
+    @Test func extrasSurviveBackup() throws {
+        context.insert(ShoppingExtra(name: "Café", quantity: "2 paquets", aisle: .grocery))
+        context.insert(ShoppingExtra(name: "Éponges", aisle: .other))
+        try context.save()
+        let data = try JSONEncoder().encode(Backup.make(from: context))
+        try JSONDecoder().decode(Backup.self, from: data).restore(into: context)
+        let restored = try context.fetch(FetchDescriptor<ShoppingExtra>(sortBy: [SortDescriptor(\.created)]))
+        #expect(restored.map(\.name) == ["Café", "Éponges"])
+        #expect(restored[0].quantity == "2 paquets" && restored[0].aisle == .grocery)
     }
 }

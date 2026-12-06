@@ -8,7 +8,7 @@ struct PlanEntryTests {
     let context: ModelContext
 
     init() throws {
-        let schema = Schema([Ingredient.self, Recipe.self, RecipeItem.self, PlanEntry.self, AppSettings.self])
+        let schema = Schema(versionedSchema: SchemaV2.self)
         let container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         context = ModelContext(container)
     }
@@ -141,7 +141,7 @@ struct OverrideTests {
     let context: ModelContext
 
     init() throws {
-        let schema = Schema([Ingredient.self, Recipe.self, RecipeItem.self, PlanEntry.self, AppSettings.self])
+        let schema = Schema(versionedSchema: SchemaV2.self)
         let container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         context = ModelContext(container)
     }
@@ -225,7 +225,7 @@ struct TargetsTests {
 @MainActor
 struct MoveTests {
     @Test func moveGoesToEndOfTargetCell() throws {
-        let schema = Schema([Ingredient.self, Recipe.self, RecipeItem.self, PlanEntry.self, AppSettings.self])
+        let schema = Schema(versionedSchema: SchemaV2.self)
         let context = ModelContext(try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
         let r = Recipe(name: "Skyr")
         context.insert(r)
@@ -237,7 +237,7 @@ struct MoveTests {
     }
 
     @Test func duplicateKeepsOriginalAndCopiesOverrides() throws {
-        let schema = Schema([Ingredient.self, Recipe.self, RecipeItem.self, PlanEntry.self, AppSettings.self])
+        let schema = Schema(versionedSchema: SchemaV2.self)
         let context = ModelContext(try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
         let skyr = Ingredient(name: "Skyr", unit: .g, kcal: 64, p: 11, c: 4, f: 0.2, aisle: .dairyEggs)
         let r = Recipe(name: "Bol")
@@ -259,7 +259,7 @@ struct MoveTests {
 @MainActor
 struct DatedMigrationTests {
     @Test func legacyWeekdaysGoToNextSevenDays() throws {
-        let schema = Schema([Ingredient.self, Recipe.self, RecipeItem.self, PlanEntry.self, AppSettings.self])
+        let schema = Schema(versionedSchema: SchemaV2.self)
         let context = ModelContext(try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
         let r = Recipe(name: "Porridge")
         context.insert(r)
@@ -279,7 +279,7 @@ struct DatedMigrationTests {
          "recipes":[{"id":"r","name":"Riz","items":[{"ing":"a","qty":90}]}],
          "plan":[{"id":"e","day":0,"slot":1,"recipe":"r","x":1}],"shopDays":[0],"checked":{}}
         """
-        let schema = Schema([Ingredient.self, Recipe.self, RecipeItem.self, PlanEntry.self, AppSettings.self])
+        let schema = Schema(versionedSchema: SchemaV2.self)
         let context = ModelContext(try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
         try JSONDecoder().decode(Backup.self, from: Data(json.utf8)).restore(into: context, today: 20261015)
         #expect(try context.fetch(FetchDescriptor<PlanEntry>()).first?.date == 20261019)

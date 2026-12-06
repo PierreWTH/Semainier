@@ -5,15 +5,17 @@ import UIKit
 struct ShoppingView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(Toast.self) private var toast
+    @Environment(\.modelContext) private var context
     @Query(filter: PlanEntry.upcomingDays) private var entries: [PlanEntry]
-
-    private func isChecked(_ g: Ingredient) -> Bool { settings.checked.contains(g.uid) }
+    @Query(sort: \ShoppingExtra.created) private var extras: [ShoppingExtra]
+    @State private var addingExtra = false
 
     var body: some View {
         // shopDays : décalages à partir d'aujourd'hui (0 = aujourd'hui … 6).
-        let list = ShoppingList(entries: entries, days: Days.chosen(settings.shopDays))
+        let list = ShoppingList(entries: entries, days: Days.chosen(settings.shopDays), extras: extras)
         let checkedKeys = Set(settings.checked)
-        let done = list.lines.filter { checkedKeys.contains($0.ingredient.uid) }.count
+        let done = list.lines.filter { checkedKeys.contains($0.uid) }.count
+        let checkedExtras = extras.contains { checkedKeys.contains($0.uid) }
         let text = list.text(checkedKeys: checkedKeys, days: ShoppingList.daysText(settings.shopDays))
 
         NavigationStack {
@@ -40,7 +42,7 @@ struct ShoppingView: View {
 
                     if list.isEmpty {
                         ContentUnavailableView("Rien à acheter pour l'instant", systemImage: "basket",
-                                               description: Text("Placer des plats dans le planning : la liste se remplit toute seule."))
+                                               description: Text("Placer des plats dans le planning : la liste se remplit toute seule. Le bouton + ajoute un autre article."))
                             .listRowBackground(Color.clear)
                     } else {
                         ForEach(list.byAisle(checkedKeys: checkedKeys), id: \.aisle) { aisle, items in
@@ -53,10 +55,16 @@ struct ShoppingView: View {
                 .listRowBackground(Color.surface)
             }
             .screenBackground()
-            .onChange(of: list.lines.map(\.ingredient.uid).sorted(), initial: true) { _, uids in
+            .onChange(of: list.lines.map(\.uid).sorted(), initial: true) { _, uids in
                 settings.uncheckMissing(from: Set(uids))
             }
             .navigationTitle("Courses")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Ajouter un article", systemImage: "plus") { addingExtra = true }
+                }
+            }
+            .sheet(isPresented: $addingExtra) { ShoppingExtraSheet() }
             .appChrome {
                 Button("Copier la liste", systemImage: "doc.on.doc") {
                     UIPasteboard.general.string = text
@@ -65,6 +73,10 @@ struct ShoppingView: View {
                 .disabled(list.isEmpty)
                 ShareLink(item: text) { Label("Partager la liste", systemImage: "square.and.arrow.up") }
                     .disabled(list.isEmpty)
+                Button("Retirer les articles cochés", systemImage: "checkmark.circle.badge.xmark") {
+                    withAnimation { PlanActions.removeCheckedExtras(extras, settings: settings, in: context) }
+                }
+                .disabled(!checkedExtras)
             }
         }
     }
@@ -81,7 +93,13 @@ struct ShoppingView: View {
                 .monospacedDigit()
                 .accessibilityElement(children: .combine)
                 Spacer()
-                Button("Tout décocher") { withAnimation { settings.checked = [] } }
+                // Les articles ajoutés à la main et cochés sont achetés : ils partent, le reste est décoché.
+                Button("Tout décocher") {
+                    withAnimation {
+                        PlanActions.removeCheckedExtras(extras, settings: settings, in: context)
+                        settings.checked = []
+                    }
+                }
                     .font(.subheadline)
                     .buttonStyle(.borderless)
                     .disabled(done == 0)
@@ -92,27 +110,19 @@ struct ShoppingView: View {
     }
 
     private func row(_ l: ShoppingList.Line) -> some View {
-        let on = isChecked(l.ingredient)
-        let q = QuantityParts(l.text)
+        let on = settings.checked.contains(l.uid)
         return Button {
             withAnimation(.snappy) {
-                if on { settings.checked.removeAll { $0 == l.ingredient.uid } } else { settings.checked.append(l.ingredient.uid) }
+                if on { settings.checked.removeAll { $0 == l.uid } } else { settings.checked.append(l.uid) }
             }
         } label: {
             HStack(spacing: 12) {
                 CheckCircle(on: on, size: 26)
-                Text(l.ingredient.name)
+                Text(l.name)
                     .strikethrough(on)
                     .foregroundStyle(on ? Color.textSecondary : Color.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(q.number).appFont(.shoppingQuantity)
-                        .foregroundStyle(on ? Color.textSecondary : Color.textPrimary)
-                    if let unit = q.unit {
-                        Text(unit).font(.callout).foregroundStyle(Color.textSecondary)
-                    }
-                }
-                .monospacedDigit()
+                quantity(l.text, on: on)
             }
             .padding(.vertical, 10)
             .frame(minHeight: 56)
@@ -123,6 +133,31 @@ struct ShoppingView: View {
         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
         .sensoryFeedback(.selection, trigger: on)
         .accessibilityAddTraits(on ? .isSelected : [])
+        .swipeActions {
+            if let extra = l.extra {
+                Button("Supprimer", systemImage: "trash", role: .destructive) {
+                    withAnimation { context.delete(extra) }
+                }
+            }
+        }
+    }
+
+    /// « 250 g » : nombre en gros, unité à côté. Un texte libre qui ne commence pas par un nombre reste discret.
+    @ViewBuilder
+    private func quantity(_ text: String, on: Bool) -> some View {
+        let q = QuantityParts(text)
+        if text.first?.isNumber == true {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(q.number).appFont(.shoppingQuantity)
+                    .foregroundStyle(on ? Color.textSecondary : Color.textPrimary)
+                if let unit = q.unit {
+                    Text(unit).font(.callout).foregroundStyle(Color.textSecondary)
+                }
+            }
+            .monospacedDigit()
+        } else if !text.isEmpty {
+            Text(text).font(.callout).foregroundStyle(Color.textSecondary)
+        }
     }
 
 }

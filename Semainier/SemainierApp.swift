@@ -15,7 +15,7 @@ final class Base {
     init() { openStore() }
 
     func openStore() {
-        let schema = Schema(versionedSchema: SchemaV1.self)
+        let schema = Schema(versionedSchema: SchemaV2.self)
         // Stockage local uniquement (compte gratuit). Pour la sync iCloud : cloudKitDatabase: .automatic.
         var config = ModelConfiguration(schema: schema, cloudKitDatabase: .none)
         #if DEBUG

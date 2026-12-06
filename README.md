@@ -19,7 +19,7 @@ Application iPhone de planification de repas et macros pour mon usage personnel.
 - **Plats variés** : recettes à la portion ou à la pièce, ingrédients seuls (regroupables en recette d'un appui long),
   repas libres dont on estime seulement les kcal.
 - **Courses** : quantités totales par rayon pour les jours choisis, arrondies pour le magasin, à cocher, copier ou
-  partager.
+  partager. Le bouton + ajoute un article hors planning (papier toilette, café…), effacé une fois coché.
 - **Cuisine** : recettes, ingrédients, et « À préparer » (portions à cuisiner à l'avance pour les jours choisis).
 - **Bibliothèque d'aliments bruts** : 324 aliments de la table [Ciqual](https://ciqual.anses.fr) de l'Anses (crus, sans
   marque, % de matière grasse connu), proposés dans la recherche d'ingrédients et ajoutés d'un toucher.

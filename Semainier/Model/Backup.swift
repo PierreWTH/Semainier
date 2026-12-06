@@ -74,6 +74,15 @@ nonisolated struct Backup: Codable {
         var kcal, p, c, f: Double?
     }
 
+    /// Article ajouté à la main à la liste de courses.
+    struct Extra: Codable {
+        var id: String
+        var name: String
+        var quantity: String?
+        var aisle: String
+        private enum CodingKeys: String, CodingKey { case id, name, quantity, aisle = "rayon" }
+    }
+
     var v = 1
     var targets: Targets
     var ingredients: [Ing]
@@ -81,24 +90,26 @@ nonisolated struct Backup: Codable {
     var plan: [Entry]
     var shopDays: [Int]
     var checked: [String: Bool]
+    var extras: [Extra] = []
     /// Éléments illisibles du fichier, ignorés au décodage (non sauvegardé).
     var unreadable = Skipped()
 
     /// Éléments d'une sauvegarde laissés de côté à l'import.
     struct Skipped: Equatable {
-        var ingredients = 0, recipes = 0, items = 0, plan = 0
+        var ingredients = 0, recipes = 0, items = 0, plan = 0, extras = 0
 
-        var isEmpty: Bool { ingredients + recipes + items + plan == 0 }
+        var isEmpty: Bool { ingredients + recipes + items + plan + extras == 0 }
 
         /// « 2 plats du planning et 1 ingrédient de recette n'ont pas pu être importés… », nil si rien n'a été ignoré.
         var message: String? {
             func count(_ n: Int, _ one: String, _ many: String) -> String? { n > 0 ? "\(n) \(n > 1 ? many : one)" : nil }
             let parts = [count(ingredients, "ingrédient", "ingrédients"), count(recipes, "recette", "recettes"),
                          count(items, "ingrédient de recette", "ingrédients de recettes"),
-                         count(plan, "plat du planning", "plats du planning")].compactMap { $0 }
+                         count(plan, "plat du planning", "plats du planning"),
+                         count(extras, "article de courses", "articles de courses")].compactMap { $0 }
             guard let last = parts.last else { return nil }
             let list = parts.count > 1 ? parts.dropLast().joined(separator: ", ") + " et " + last : last
-            let verb = ingredients + recipes + items + plan > 1 ? "n'ont pas pu être importés" : "n'a pas pu être importé"
+            let verb = ingredients + recipes + items + plan + extras > 1 ? "n'ont pas pu être importés" : "n'a pas pu être importé"
             return "\(list) \(verb) : illisible ou lié à un élément absent du fichier. Le reste de la sauvegarde est en place."
         }
     }
@@ -119,9 +130,11 @@ nonisolated struct Backup: Codable {
     }
 
     private struct MockEntry: Codable { var id: String?; var s: Int; var r: String; var x: Double }
-    private enum CodingKeys: String, CodingKey { case v, targets, ingredients, recipes, plan, shopDays, checked }
+    private enum CodingKeys: String, CodingKey { case v, targets, ingredients, recipes, plan, shopDays, checked, extras }
 
-    init(targets: Targets, ingredients: [Ing], recipes: [Rec], plan: [Entry], shopDays: [Int], checked: [String: Bool]) {
+    init(targets: Targets, ingredients: [Ing], recipes: [Rec], plan: [Entry], shopDays: [Int], checked: [String: Bool],
+         extras: [Extra] = []) {
+        self.extras = extras
         self.targets = targets
         self.ingredients = ingredients
         self.recipes = recipes
@@ -139,6 +152,7 @@ nonisolated struct Backup: Codable {
         unreadable.items = recipes.reduce(0) { $0 + $1.unreadableItems }
         shopDays = try c.decodeIfPresent([Int].self, forKey: .shopDays) ?? Array(0..<7)
         checked = try c.decodeIfPresent([String: Bool].self, forKey: .checked) ?? [:]
+        extras = try Self.lossy(c, .extras, dropped: &unreadable.extras) ?? []
         var badEntries = 0
         if let entries: [Entry] = try? Self.lossy(c, .plan, dropped: &badEntries) {
             plan = entries
@@ -158,6 +172,7 @@ nonisolated struct Backup: Codable {
         let ings = context.fetchOrLog(FetchDescriptor<Ingredient>())
         let recs = context.fetchOrLog(FetchDescriptor<Recipe>())
         let entries = context.fetchOrLog(FetchDescriptor<PlanEntry>())
+        let extras = context.fetchOrLog(FetchDescriptor<ShoppingExtra>(sortBy: [SortDescriptor(\.created)]))
         return Backup(
             targets: Targets(kcal: s.targetKcal, p: s.targetP, c: s.targetC, f: s.targetF),
             ingredients: ings.map { Ing(id: $0.uid, name: $0.name, unit: $0.unitRaw, kcal: $0.kcal, p: $0.p, c: $0.c, f: $0.f, aisle: $0.rayonRaw, barcode: $0.barcode,
@@ -182,7 +197,9 @@ nonisolated struct Backup: Codable {
                 }
             },
             shopDays: s.shopDays,
-            checked: Dictionary(uniqueKeysWithValues: s.checked.map { ($0, true) })
+            checked: Dictionary(uniqueKeysWithValues: s.checked.map { ($0, true) }),
+            extras: extras.map { Extra(id: $0.uid, name: $0.name, quantity: $0.quantity.isEmpty ? nil : $0.quantity,
+                                       aisle: $0.rayonRaw) }
         )
     }
 
@@ -208,6 +225,7 @@ nonisolated struct Backup: Codable {
         try context.fetch(FetchDescriptor<RecipeItem>()).forEach(context.delete)
         try context.fetch(FetchDescriptor<Recipe>()).forEach(context.delete)
         try context.fetch(FetchDescriptor<Ingredient>()).forEach(context.delete)
+        try context.fetch(FetchDescriptor<ShoppingExtra>()).forEach(context.delete)
 
         var ings: [String: Ingredient] = [:]
         for i in ingredients {
@@ -259,6 +277,14 @@ nonisolated struct Backup: Codable {
             }
             entry.uid = e.id
             context.insert(entry)
+        }
+
+        for (n, x) in extras.enumerated() {
+            let extra = ShoppingExtra(name: x.name, quantity: x.quantity ?? "", aisle: Aisle(rawValue: x.aisle) ?? .other)
+            extra.uid = x.id
+            // Garde l'ordre d'ajout du fichier.
+            extra.created = Date(timeIntervalSinceReferenceDate: Double(n))
+            context.insert(extra)
         }
 
         let s = PlanActions.settings(in: context)

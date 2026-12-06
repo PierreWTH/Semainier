@@ -3,8 +3,8 @@ import SwiftData
 import Testing
 @testable import Semainier
 
-/// Les bases créées avant le versionnage du schéma (celle de l'iPhone) doivent s'ouvrir avec `SchemaV1`
-/// et `PlanDeMigration`, sans rien perdre.
+/// Les bases existantes (d'avant le versionnage, ou en `SchemaV1`) doivent s'ouvrir avec le schéma courant
+/// et `AppMigrationPlan`, sans rien perdre.
 @MainActor
 struct SchemaTests {
     @Test func unversionedStoreOpensWithVersionedSchema() throws {
@@ -32,8 +32,8 @@ struct SchemaTests {
             try context.save()
         }
 
-        // Réouverture comme le fait maintenant `Base.ouvrir`.
-        let schema = Schema(versionedSchema: SchemaV1.self)
+        // Réouverture comme le fait maintenant `Base.openStore`.
+        let schema = Schema(versionedSchema: SchemaV2.self)
         let container = try ModelContainer(for: schema, migrationPlan: AppMigrationPlan.self,
                                            configurations: ModelConfiguration(schema: schema, url: url))
         let context = ModelContext(container)
@@ -44,5 +44,30 @@ struct SchemaTests {
         #expect(e.recipe?.items?.first?.ingredient?.name == "Skyr")
         #expect(e.overrides.values.first == 250)
         #expect(try context.fetchCount(FetchDescriptor<AppSettings>()) == 1)
+        context.insert(ShoppingExtra(name: "Café", aisle: .grocery))
+        try context.save()
+    }
+
+    @Test func schemaV1StoreMigratesToV2() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "v1-\(UUID()).store")
+        defer {
+            for ext in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: url.path + ext) }
+        }
+        do {
+            let schema = Schema(versionedSchema: SchemaV1.self)
+            let container = try ModelContainer(for: schema, migrationPlan: AppMigrationPlan.self,
+                                               configurations: ModelConfiguration(schema: schema, url: url))
+            let context = ModelContext(container)
+            context.insert(Ingredient(name: "Skyr", unit: .g, kcal: 64, p: 11, c: 4, f: 0.2, aisle: .dairyEggs))
+            try context.save()
+        }
+        let schema = Schema(versionedSchema: SchemaV2.self)
+        let container = try ModelContainer(for: schema, migrationPlan: AppMigrationPlan.self,
+                                           configurations: ModelConfiguration(schema: schema, url: url))
+        let context = ModelContext(container)
+        #expect(try context.fetch(FetchDescriptor<Ingredient>()).first?.name == "Skyr")
+        context.insert(ShoppingExtra(name: "Café", quantity: "2 paquets", aisle: .grocery))
+        try context.save()
+        #expect(try context.fetchCount(FetchDescriptor<ShoppingExtra>()) == 1)
     }
 }

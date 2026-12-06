@@ -343,3 +343,26 @@ extension PlanEntry {
         return #Predicate { $0.date >= start && $0.date < end }
     }
 }
+
+/// Article ajouté à la main à la liste de courses, hors planning (« Papier toilette », « Café »).
+/// Coché, il est effacé par « Tout décocher » ou « Retirer les articles cochés ».
+@Model
+final class ShoppingExtra {
+    var uid: String = UUID().uuidString
+    var name: String = ""
+    /// Quantité en texte libre (« 2 paquets »), vide si non précisée.
+    var quantity: String = ""
+    var rayonRaw: String = Aisle.other.rawValue
+    var created: Date = Date.now
+
+    init(name: String, quantity: String = "", aisle: Aisle) {
+        self.name = name
+        self.quantity = quantity
+        self.rayonRaw = aisle.rawValue
+    }
+
+    var aisle: Aisle {
+        get { Aisle(rawValue: rayonRaw) ?? .other }
+        set { rayonRaw = newValue.rawValue }
+    }
+}
