@@ -53,6 +53,9 @@ struct ShoppingView: View {
                 .listRowBackground(Color.surface)
             }
             .screenBackground()
+            .onChange(of: list.lines.map(\.ingredient.uid).sorted(), initial: true) { _, uids in
+                settings.uncheckMissing(from: Set(uids))
+            }
             .navigationTitle("Courses")
             .appChrome {
                 Button("Copier la liste", systemImage: "doc.on.doc") {

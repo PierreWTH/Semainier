@@ -305,6 +305,12 @@ final class AppSettings {
 
     init() {}
 
+    /// Décoche ce qui a quitté la liste de courses : un article qui y revient est de nouveau à acheter.
+    func uncheckMissing(from listed: Set<String>) {
+        guard checked.contains(where: { !listed.contains($0) }) else { return }
+        checked.removeAll { !listed.contains($0) }
+    }
+
     /// Recalcule l'objectif kcal à partir des macros (pour les anciens réglages saisis à la main).
     func syncKcalWithMacros() {
         let k = targets.kcalFromMacros
