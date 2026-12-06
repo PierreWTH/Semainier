@@ -52,7 +52,7 @@ final class WeekDragTests: XCTestCase {
         XCTAssertTrue(app.otherElements["cell-0-0"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["entry-Skyr test"].waitForExistence(timeout: 2))
 
-        // Le bouton du jour (« Ven 23 ») ramène sur la semaine d'aujourd'hui : aujourd'hui redevient la première colonne.
+        // Le bouton « Auj. » ramène sur la semaine d'aujourd'hui : aujourd'hui redevient la première colonne.
         let todayButton = app.buttons["today"]
         XCTAssertTrue(todayButton.waitForExistence(timeout: 2))
         todayButton.tap()

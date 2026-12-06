@@ -177,32 +177,39 @@ struct PlanningView: View {
                             Text(mode == .day ? Days.weekday(day) : "Semaine").font(.largeTitle.bold())
                                 .contentTransition(.opacity)
                             Spacer(minLength: 8)
-                            Text(mode == .day ? daySubtitle
-                                 : Days.shortRangeText(weekStart, Days.adding(6, to: weekStart)))
-                                .font(.system(size: 15)).foregroundStyle(Color.textSecondary)
-                                .monospacedDigit()
-                                .contentTransition(.opacity)
+                            // Semaine : les dates sont dans la barre, entre ‹ ›.
+                            if mode == .day {
+                                Text(daySubtitle)
+                                    .font(.system(size: 15)).foregroundStyle(Color.textSecondary)
+                                    .monospacedDigit()
+                                    .contentTransition(.opacity)
+                            }
                         }
                         .lineLimit(1)
                         // Même hauteur que le grand titre système des onglets Courses et Cuisine.
                         .padding(.top, 12)
                     }
                 }
-                // Semaine voisine. Dans la barre plutôt qu'à côté des dates : le contenu du grand titre n'est pas
-                // exposé à l'accessibilité (VoiceOver ne l'atteindrait pas).
+                // Semaine voisine, à gauche comme les autres boutons d'action, avec les dates entre les flèches :
+                // elles restent visibles en faisant défiler (le grand titre, lui, se replie).
                 if !isEmpty && mode != .day {
-                    ToolbarItemGroup(placement: .topBarTrailing) {
+                    ToolbarItemGroup(placement: .topBarLeading) {
                         Button("Semaine précédente", systemImage: "chevron.left") { shiftWeek(forward: false) }
                             .accessibilityIdentifier("previousWeek")
+                        Text(Days.shortRangeText(weekStart, Days.adding(6, to: weekStart)))
+                            .font(.subheadline.weight(.medium))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .fixedSize()
+                            .contentTransition(.numericText())
                         Button("Semaine suivante", systemImage: "chevron.right") { shiftWeek(forward: true) }
                             .accessibilityIdentifier("nextWeek")
                     }
                 }
                 if !isEmpty && awayFromToday {
+                    ToolbarSpacer(.fixed, placement: .topBarLeading)
                     ToolbarItem(placement: .topBarLeading) {
-                        // La date du jour plutôt que « Aujourd'hui » : plus court, et on sait où l'on revient.
-                        Button(Days.shortLabel(Days.today), action: backToToday)
-                            .monospacedDigit()
+                        Button("Auj.", action: backToToday)
                             .accessibilityLabel("Revenir à aujourd'hui, \(Days.longLabel(Days.today))")
                             .accessibilityIdentifier("today")
                     }

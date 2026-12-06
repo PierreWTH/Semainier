@@ -13,7 +13,7 @@ Application iPhone de planification de repas et macros pour mon usage personnel.
 ## Fonctionnalités
 
 - **Planning Semaine** : grille jours × repas qui défile dans les deux sens, en-tête figé avec le total et la jauge de
-  chaque jour. Boutons ‹ › pour passer à la semaine voisine, glisser un plat pour le dupliquer, appui long pour le copier, le déplacer ou le retirer.
+  chaque jour. Boutons ‹ › en haut à gauche pour passer à la semaine voisine, « Auj. » pour revenir à aujourd'hui, glisser un plat pour le dupliquer, appui long pour le copier, le déplacer ou le retirer.
 - **Planning Jour** : total du jour face à l'objectif (kcal, glucides, protéines, lipides), repas dépliables,
   quantités modifiables pour un seul plat sans toucher à la recette, copie d'une journée vers d'autres jours.
 - **Journée type** (menu ⋯ du Planning) : des plats qui reviennent chaque semaine (petit-déjeuner…), ajoutés en un
