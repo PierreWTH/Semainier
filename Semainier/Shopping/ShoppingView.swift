@@ -60,7 +60,7 @@ struct ShoppingView: View {
             }
             .navigationTitle("Courses")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarLeading) {
                     Button("Ajouter un article", systemImage: "plus") { addingExtra = true }
                 }
             }
