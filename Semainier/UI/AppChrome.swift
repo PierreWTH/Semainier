@@ -19,6 +19,7 @@ struct AppChrome<Extra: View>: ViewModifier {
     @State private var importing = false
     @State private var pendingImport: Backup?
     @State private var importError: String?
+    @State private var importNotice: String?
 
     func body(content: Content) -> some View {
         content
@@ -60,6 +61,11 @@ struct AppChrome<Extra: View>: ViewModifier {
                 if let b = pendingImport {
                     Text("\(b.ingredients.count) ingrédients, \(b.recipes.count) recettes et \(b.plan.count) plats au planning. Les données actuelles seront effacées.")
                 }
+            }
+            .alert("Sauvegarde importée en partie", isPresented: Binding(get: { importNotice != nil }, set: { if !$0 { importNotice = nil } })) {
+                Button("OK") {}
+            } message: {
+                Text(importNotice ?? "")
             }
             .alert("Import impossible", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
                 Button("OK") {}
@@ -108,10 +114,13 @@ struct AppChrome<Extra: View>: ViewModifier {
         guard let b = pendingImport else { return }
         pendingImport = nil
         do {
-            try b.restore(into: context)
-            toast.show("Sauvegarde importée")
+            if let notice = try b.restore(into: context).message {
+                importNotice = notice
+            } else {
+                toast.show("Sauvegarde importée")
+            }
         } catch {
-            importError = error.localizedDescription
+            importError = "L'import a échoué, les données actuelles sont intactes. \(error.localizedDescription)"
         }
     }
 }

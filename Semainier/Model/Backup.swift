@@ -33,6 +33,27 @@ nonisolated struct Backup: Codable {
         var byPiece: Bool?
         /// Se prépare à l'avance (absent = non).
         var batch: Bool?
+        /// Ingrédients de la recette illisibles dans le fichier, ignorés (non sauvegardé).
+        var unreadableItems = 0
+
+        private enum CodingKeys: String, CodingKey { case id, name, items, byPiece, batch }
+
+        init(id: String, name: String, items: [Item], byPiece: Bool? = nil, batch: Bool? = nil) {
+            self.id = id
+            self.name = name
+            self.items = items
+            self.byPiece = byPiece
+            self.batch = batch
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(String.self, forKey: .id)
+            name = try c.decode(String.self, forKey: .name)
+            items = try Backup.lossy(c, .items, dropped: &unreadableItems) ?? []
+            byPiece = try c.decodeIfPresent(Bool.self, forKey: .byPiece)
+            batch = try c.decodeIfPresent(Bool.self, forKey: .batch)
+        }
     }
     /// `recipe` pour une recette, ou `ing` + `qty` pour un ingrédient seul.
     struct Entry: Codable {
@@ -60,6 +81,42 @@ nonisolated struct Backup: Codable {
     var plan: [Entry]
     var shopDays: [Int]
     var checked: [String: Bool]
+    /// Éléments illisibles du fichier, ignorés au décodage (non sauvegardé).
+    var unreadable = Skipped()
+
+    /// Éléments d'une sauvegarde laissés de côté à l'import.
+    struct Skipped: Equatable {
+        var ingredients = 0, recipes = 0, items = 0, plan = 0
+
+        var isEmpty: Bool { ingredients + recipes + items + plan == 0 }
+
+        /// « 2 plats du planning et 1 ingrédient de recette n'ont pas pu être importés… », nil si rien n'a été ignoré.
+        var message: String? {
+            func count(_ n: Int, _ one: String, _ many: String) -> String? { n > 0 ? "\(n) \(n > 1 ? many : one)" : nil }
+            let parts = [count(ingredients, "ingrédient", "ingrédients"), count(recipes, "recette", "recettes"),
+                         count(items, "ingrédient de recette", "ingrédients de recettes"),
+                         count(plan, "plat du planning", "plats du planning")].compactMap { $0 }
+            guard let last = parts.last else { return nil }
+            let list = parts.count > 1 ? parts.dropLast().joined(separator: ", ") + " et " + last : last
+            let verb = ingredients + recipes + items + plan > 1 ? "n'ont pas pu être importés" : "n'a pas pu être importé"
+            return "\(list) \(verb) : illisible ou lié à un élément absent du fichier. Le reste de la sauvegarde est en place."
+        }
+    }
+
+    /// Élément de liste décodé sans faire échouer toute la liste s'il est illisible.
+    private struct Lossy<T: Decodable>: Decodable {
+        let value: T?
+        init(from decoder: Decoder) throws { value = try? T(from: decoder) }
+    }
+
+    /// Liste décodée élément par élément : les illisibles sont comptés dans `dropped` et ignorés.
+    fileprivate static func lossy<T: Decodable, K: CodingKey>(_ c: KeyedDecodingContainer<K>, _ key: K,
+                                                            dropped: inout Int) throws -> [T]? {
+        guard let list = try c.decodeIfPresent([Lossy<T>].self, forKey: key) else { return nil }
+        let values = list.compactMap(\.value)
+        dropped += list.count - values.count
+        return values
+    }
 
     private struct MockEntry: Codable { var id: String?; var s: Int; var r: String; var x: Double }
     private enum CodingKeys: String, CodingKey { case v, targets, ingredients, recipes, plan, shopDays, checked }
@@ -77,12 +134,15 @@ nonisolated struct Backup: Codable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         v = try c.decodeIfPresent(Int.self, forKey: .v) ?? 1
         targets = try c.decodeIfPresent(Targets.self, forKey: .targets) ?? .defaults
-        ingredients = try c.decodeIfPresent([Ing].self, forKey: .ingredients) ?? []
-        recipes = try c.decodeIfPresent([Rec].self, forKey: .recipes) ?? []
+        ingredients = try Self.lossy(c, .ingredients, dropped: &unreadable.ingredients) ?? []
+        recipes = try Self.lossy(c, .recipes, dropped: &unreadable.recipes) ?? []
+        unreadable.items = recipes.reduce(0) { $0 + $1.unreadableItems }
         shopDays = try c.decodeIfPresent([Int].self, forKey: .shopDays) ?? Array(0..<7)
         checked = try c.decodeIfPresent([String: Bool].self, forKey: .checked) ?? [:]
-        if let entries = try? c.decode([Entry].self, forKey: .plan) {
+        var badEntries = 0
+        if let entries: [Entry] = try? Self.lossy(c, .plan, dropped: &badEntries) {
             plan = entries
+            unreadable.plan = badEntries
         } else if let days = try? c.decode([String: [MockEntry]].self, forKey: .plan) {
             plan = days.flatMap { key, list in
                 let day = Int(key.dropFirst()) ?? 0
@@ -127,7 +187,22 @@ nonisolated struct Backup: Codable {
     }
 
     /// Remplace toutes les données par celles de la sauvegarde.
-    @MainActor func restore(into context: ModelContext, today: DayKey = Days.today) throws {
+    /// Remplace toutes les données par celles de la sauvegarde. Ce qui ne peut pas être importé est ignoré et compté.
+    /// En cas d'échec, rien n'est modifié.
+    @discardableResult
+    @MainActor func restore(into context: ModelContext, today: DayKey = Days.today) throws -> Skipped {
+        // Enregistre d'abord les modifications en cours : un échec plus loin peut alors tout annuler sans rien perdre.
+        try context.save()
+        do {
+            return try replaceAll(in: context, today: today)
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
+    @MainActor private func replaceAll(in context: ModelContext, today: DayKey) throws -> Skipped {
+        var skipped = unreadable
         // Suppression objet par objet plutôt qu'en lot, pour que les vues ouvertes soient notifiées.
         try context.fetch(FetchDescriptor<PlanEntry>()).forEach(context.delete)
         try context.fetch(FetchDescriptor<RecipeItem>()).forEach(context.delete)
@@ -151,7 +226,7 @@ nonisolated struct Backup: Codable {
             rec.uid = r.id
             context.insert(rec)
             for (n, it) in r.items.enumerated() {
-                guard let ing = ings[it.ing] else { continue }
+                guard let ing = ings[it.ing] else { skipped.items += 1; continue }
                 let item = RecipeItem(ingredient: ing, qty: it.qty, order: n)
                 context.insert(item)
                 item.recipe = rec
@@ -165,6 +240,7 @@ nonisolated struct Backup: Codable {
             } else if let d = e.day, (0..<7).contains(d) {
                 date = Days.next(weekday: d, from: today)
             } else {
+                skipped.plan += 1
                 continue
             }
             let slot = min(3, max(0, e.slot)), x = e.x > 0 ? e.x : 1
@@ -178,6 +254,7 @@ nonisolated struct Backup: Codable {
                 entry = PlanEntry(date: date, slot: slot,
                                   free: FreeMeal(name: name, kcal: kcal, p: e.p ?? 0, c: e.c ?? 0, f: e.f ?? 0), order: n)
             } else {
+                skipped.plan += 1
                 continue
             }
             entry.uid = e.id
@@ -190,6 +267,7 @@ nonisolated struct Backup: Codable {
         s.shopDays = shopDays.filter { (0..<7).contains($0) }
         s.checked = checked.filter(\.value).map(\.key)
         try context.save()
+        return skipped
     }
 }
 
